@@ -13,18 +13,25 @@ The browser reads exported images. It does not run diffusion or call a commercia
 
 The v2 workflow covers Charizard, Venusaur, Blastoise, Alakazam, Gengar and Dragonite, including both earlier stages in each line. Generated images use captioned plain backgrounds selected to contrast with the character; website colors are unchanged. [Data preparation](docs/DATA-v2.md) records the 54 source depictions, 324 background composites and 648 cached flip variants separately.
 
+After setup, train the initial 600-step adapter using the original starter baseline instructions below, then run these continuation commands in a fresh checkout. The research bundle supplies trained adapters and records already; skip training there, or choose new output directories and a new hash-bound recipe for retraining.
+
 ```bash
+.venv/bin/python -m pokemon_mosaic.evolution --output data/catalog.json --max-species 151
 .venv/bin/python -m pokemon_mosaic.data_v2 --output data/pokemon-v2 --catalog data/catalog.json
 .venv/bin/python -m pokemon_mosaic.train \
   --data data/pokemon-v2 --output models/pokemon-v2 \
   --init-adapter models/pokemon-starters \
   --steps 3900 --learning-rate 5e-5 --checkpoint-every 300
+.venv/bin/python -m pokemon_mosaic.train \
+  --data data/pokemon-v2 --output models/pokemon-v2-extra \
+  --init-adapter models/pokemon-v2 \
+  --steps 1800 --learning-rate 1e-4 --checkpoint-every 300 --seed 2027
 .venv/bin/python scripts/sample_checkpoints.py \
   --adapter models/pokemon-v2/checkpoint-00900 \
   --panel recipes/checkpoint-panel-v2.json --output runs/panels-v2/cumulative-1500
 ```
 
-Warm-starting loads our completed 600-step adapter before creating a fresh optimizer and RNG stream. It differs from `--resume`, which restores an interrupted run's exact optimizer, RNG and unchanged configuration. Checkpoint panels compare the same positive/negative prompts and seeds at cumulative 600/1500/3000/4500 updates; border-color diagnostics measure background consistency, not species recognition. The six base stages have a separate `recipes/checkpoint-base-panel-v2.json` sampling panel.
+Warm-starting loads our completed adapter before creating a fresh optimizer and RNG stream. It differs from `--resume`, which restores an interrupted run's exact optimizer, RNG and unchanged configuration. The stages above continue the original 600 updates by 3,900, then 1,800, for 6,300 cumulative updates. Checkpoint panels compare the same positive/negative prompts and seeds; border-color diagnostics measure background consistency, not species recognition. The six base stages have a separate `recipes/checkpoint-base-panel-v2.json` sampling panel. Root targets can be curated from five recorded text-only seeds per species using `recipes/checkpoint-seeds-panel-v2.json`; an optional `target_seed` in each literal prompt plan records the choice and preserves shared targets between methods. These curated examples do not measure unselected recognition accuracy.
 
 The central `recipes/gallery-v2.json` binds the selected adapter, training/data records, source hashes, resolved prompts and complete species/method matrix. With those selected files available, reproduce and export through:
 
@@ -134,6 +141,6 @@ Results, actual sample counts, memory measurements, and limitations are recorded
 
 ## Attribution and AI assistance
 
-See [CITATIONS.md](CITATIONS.md) for papers, source code, weights, dataset, and metadata sources. Codex assisted with code and text prompts. No LLM/VLM API is called inside the training or generation pipeline, and no LLM-produced image or layout is used as an inference reference.
+See [CITATIONS.md](CITATIONS.md) for papers, source code, weights, dataset, and metadata sources. Codex assisted with code, text prompts, qualitative image inspection and seed selection. No LLM/VLM API is called inside the training or generation pipeline, and no LLM-produced image or layout is used as an inference reference.
 
 Pokémon names and characters belong to their respective rights holders. This research prototype is not affiliated with or endorsed by them.

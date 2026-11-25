@@ -1,0 +1,233 @@
+{
+  "schema_version": 2,
+  "name": "gallery-v2",
+  "species": [
+    "charizard",
+    "venusaur",
+    "blastoise",
+    "alakazam",
+    "gengar",
+    "dragonite"
+  ],
+  "methods": [
+    "bootstrap",
+    "guided"
+  ],
+  "adapter": "models/pokemon-v2-selected/pytorch_lora_weights.safetensors",
+  "adapter_sha256": "88076357e2f3f8b257193fa332fe6ea0f166e97eda4d6a85749c206731759862",
+  "catalog": "data/catalog.json",
+  "catalog_sha256": "716087eab1437a5998a821bece7b58472d03e60433d98e1ea2c8ed394cbdb91c",
+  "training_record": "models/pokemon-v2-selected/training.json",
+  "training_record_sha256": "f2c90d067e63918c59651c71e6fa0b95aaa33a739c8541337e728424ce6c8b27",
+  "dataset_metadata": "data/pokemon-v2/metadata.jsonl",
+  "dataset_metadata_sha256": "63b5b24a4fc2d56e95bfb6d78c80bf5a9298a4e6c5b8b358ce62bbcf4b7146d9",
+  "dataset_provenance": "data/pokemon-v2/provenance.json",
+  "dataset_provenance_sha256": "a1748c8d5b2ebe74057e4739dd06820e3c36edaf1045c102243ed1f9f2c928e3",
+  "output_root": "artifacts/gallery-v2",
+  "report_root": "runs/gallery-v2",
+  "figure": "docs/figures/gallery-v2-comparison.jpg",
+  "site_output": "web/dist/data",
+  "config": {
+    "seed": 42,
+    "steps": 30,
+    "guidance": 7.5,
+    "strength": 0.85,
+    "grid": 8,
+    "child_grid": 4,
+    "tile_size": 512,
+    "expansion_fraction": 0.03125,
+    "max_nodes": 3,
+    "guidance_weight": 0.5,
+    "guidance_steps": 5
+  },
+  "prompts": {
+    "charizard": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "charizard": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+        "charmeleon": "A full body illustration of charmeleon, a Pokemon character, a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail, centered on a plain solid pale warm gray background",
+        "charmander": "A full body illustration of charmander, a Pokemon character, a small orange lizard with a rounded head, cream belly and flaming tail, centered on a plain solid pale warm gray background"
+      },
+      "backgrounds": {
+        "charizard": {
+          "name": "pale warm gray",
+          "hex": "#DDDAD5"
+        },
+        "charmeleon": {
+          "name": "pale warm gray",
+          "hex": "#DDDAD5"
+        },
+        "charmander": {
+          "name": "pale warm gray",
+          "hex": "#DDDAD5"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 8701913412648411605
+    },
+    "venusaur": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "venusaur": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+        "ivysaur": "A full body illustration of ivysaur, a Pokemon character, a blue-green quadruped with a closed pink flower bud and broad leaves on its back, centered on a plain solid warm ivory background",
+        "bulbasaur": "A full body illustration of bulbasaur, a Pokemon character, a small turquoise quadruped with dark patches and a green plant bulb on its back, centered on a plain solid warm ivory background"
+      },
+      "backgrounds": {
+        "venusaur": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "ivysaur": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "bulbasaur": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 4101780708885823367
+    },
+    "blastoise": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "blastoise": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+        "wartortle": "A full body illustration of wartortle, a Pokemon character, a blue turtle with a brown shell, feathery ears and a fluffy white tail, centered on a plain solid warm ivory background",
+        "squirtle": "A full body illustration of squirtle, a Pokemon character, a small blue turtle with a brown shell, cream belly and curled tail, centered on a plain solid warm ivory background"
+      },
+      "backgrounds": {
+        "blastoise": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "wartortle": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "squirtle": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 2475511460376547054
+    },
+    "alakazam": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "alakazam": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+        "kadabra": "A full body illustration of kadabra, a Pokemon character, a yellow creature with a long mustache, forehead star, brown torso and one silver spoon, centered on a plain solid pale lavender background",
+        "abra": "A full body illustration of abra, a Pokemon character, a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail, centered on a plain solid pale lavender background"
+      },
+      "backgrounds": {
+        "alakazam": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        },
+        "kadabra": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        },
+        "abra": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 3089129208543668668
+    },
+    "gengar": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "gengar": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+        "haunter": "A full body illustration of haunter, a Pokemon character, a floating purple ghost with a triangular head and two detached clawed hands, centered on a plain solid warm ivory background",
+        "gastly": "A full body illustration of gastly, a Pokemon character, a floating black round head with large eyes and fangs surrounded by purple gas, centered on a plain solid warm ivory background"
+      },
+      "backgrounds": {
+        "gengar": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "haunter": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        },
+        "gastly": {
+          "name": "warm ivory",
+          "hex": "#F2EBDD"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 7421919563417560165
+    },
+    "dragonite": {
+      "profile": "pokemon-v2-curated",
+      "version": 2,
+      "species": {
+        "dragonite": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+        "dragonair": "A full body illustration of dragonair, a Pokemon character, a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads, centered on a plain solid pale lavender background",
+        "dratini": "A full body illustration of dratini, a Pokemon character, a small blue serpentine dragon with a white belly and white ear fins, centered on a plain solid pale lavender background"
+      },
+      "backgrounds": {
+        "dragonite": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        },
+        "dragonair": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        },
+        "dratini": {
+          "name": "pale lavender",
+          "hex": "#E8E2EF"
+        }
+      },
+      "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters",
+      "target_seed": 6491392231861662764
+    }
+  },
+  "initial_adapter": "models/pokemon-v2/pytorch_lora_weights.safetensors",
+  "initial_training_record": "models/pokemon-v2/training.json",
+  "initial_adapter_sha256": "8ecf5174e08336b049fa9d3b448d416569583d1b66707d2fc082242f918ad798",
+  "initial_training_record_sha256": "8cce35c7b948c2e12a09b93f54d2f3842aa97860db64aec796f4b20e155e3728",
+  "ancestor_adapter": "models/pokemon-starters/pytorch_lora_weights.safetensors",
+  "ancestor_training_record": "models/pokemon-starters/training.json",
+  "ancestor_adapter_sha256": "9552c12b8383ca977f79bb136a8e19f31463e3f8df9fdc415ddf6a9db92a654e",
+  "ancestor_training_record_sha256": "22c878244033cc51e5b8244e3f25415dbbd63311f480ce59d6b33079e61e6678",
+  "evidence_files": {
+    "models/pokemon-v2-extra/loss.jsonl": "0750d8d0461c28b49c0b7e44c408b8f32103521be07bfa4df502612e0fca3651",
+    "models/pokemon-v2-selected/selection.json": "954fc808fa78437e80c37bdb12ed5add8a28d848860eadb9b2c1e7e765919b84",
+    "recipes/checkpoint-base-panel-v2.json": "85a9823a0c335197e0aa70df9d14168e40ef21d9aef8bcf01d6258bb06f4b1e3",
+    "recipes/checkpoint-cannons-panel-v2.json": "b7d48f212e2d60785cec4e26d8d76ce8a584c9e1cc4914c12e65aae39ea54c5a",
+    "recipes/checkpoint-panel-v2.json": "ff44dbdb56dae2a7f788d661f18d5800be7d089a159cebaee3b4414765a481e3",
+    "recipes/checkpoint-seeds-panel-v2.json": "f0811671e08835b3b246d3f785541ba3c58b3d000aaa4eca97d5148865bc9dea",
+    "recipes/checkpoint-short-panel-v2.json": "4d712d106364b5af2016e791ae8c1ef749d0087d416f24891eb4d94b836b8c22",
+    "recipes/checkpoint-style-panel-v2.json": "89bfa926aa68b338cbd31d9bb4aa403452690853cf1e20c617b492303e9ee17c",
+    "runs/panels-v2/base-cumulative-3000/panel.json": "f7bfa79b6d9d358fc0db3ef9d305281592d106738d8220a5477b37edf1588e32",
+    "runs/panels-v2/base-cumulative-4500/panel.json": "9db7ad6d722c4e92f599d2a953803cc5412277ffbfb20e17e1739d04c760d87a",
+    "runs/panels-v2/base-cumulative-6300/panel.json": "06198d5ba9ea85c11cd7ba2b988c8636efc965130ee85bd86f8e84135ca02447",
+    "runs/panels-v2/baseline-600/panel.json": "85518d6383a280f9cf75eeaa80fecc71f59d172e88bf8b61555e226bab333692",
+    "runs/panels-v2/cannons-cumulative-6300/panel.json": "4c287c9049e5ad846c53e843dcee429f17f7d82dd06d19811ecd1d901838caa6",
+    "runs/panels-v2/checkpoint-review.json": "45aa8065be2dd95cc36ada3db2d5e4b6f3ed9d41b0e182cccd41f46e96bd7ffd",
+    "runs/panels-v2/comparison/background-metrics.json": "d7f882ff9cc90ed5e6a053b9f78d322a2a1af0db156732748681822076cc1861",
+    "runs/panels-v2/cumulative-1500/panel.json": "a3e7bb722b1cb65b744b1871b728927748f6a2d9666283d3d182a3b7c11e04a3",
+    "runs/panels-v2/cumulative-3000/panel.json": "72fd2daf3f58a827bc0efb18fa28daaef99bfa1e82f5f19b59b844cdde6f022c",
+    "runs/panels-v2/cumulative-4500/panel.json": "02550ec6e48ce45150361aa773fba6694f9657b8d62fd865005240880a47f110",
+    "runs/panels-v2/cumulative-5100/panel.json": "0a1e4bebc59caffefaf79a27d1ee4ab3ff5581494c0a212b0afd6ad9cc3eb25d",
+    "runs/panels-v2/cumulative-5700/panel.json": "3d5aa5754863dfffdfd767f82d17b8ed0cd2efa7e51432696f7d1dce5e50e1a8",
+    "runs/panels-v2/cumulative-6300/panel.json": "0e376a832f6e8373aa138fe8fb75de7284934075f67c08b68fb7d4e3d34a3b9e",
+    "runs/panels-v2/seeds-cumulative-3000/panel.json": "edc7ddc7569e1b8a2fd77f83e5acc3da1045d6757f83023c640053eab260e928",
+    "runs/panels-v2/seeds-cumulative-4500/panel.json": "e924ecaa7c7334568f04f6f14b6f4fb96c70a35d36064b58226851a011b309eb",
+    "runs/panels-v2/seeds-cumulative-6300/panel.json": "b3f277a689e30fd991480c95e2b7d10d0b3b57b0487b5a2e49a59fce256b7f15",
+    "runs/panels-v2/short-cumulative-3000/panel.json": "7541988397849a62628b65e8b4cd2c52e5ff9bec9e9942a079b03bc73074ccf2",
+    "runs/panels-v2/style-baseline-600/panel.json": "c78ae4a3d3a13c6123c4e0201e2e1c644ab30c51cb1390c9adcb357a7a9aa477",
+    "runs/panels-v2/style-cumulative-1500/panel.json": "4b4c55828832853348f6a2432001dd097cb68048d6ceed6f5c481632ae9eea6e",
+    "runs/pilot-v2/pilot.json": "84948700955fc99be033e0bc1b05829b66ce999850afd5628690c2125c63ab14"
+  }
+}

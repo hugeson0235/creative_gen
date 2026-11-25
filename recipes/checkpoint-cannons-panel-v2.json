@@ -1,0 +1,55 @@
+{
+  "samples": [
+    {
+      "id": "blastoise-shell-0",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 492481470978742740
+    },
+    {
+      "id": "blastoise-shell-1",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 621837522462664374
+    },
+    {
+      "id": "blastoise-shell-2",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 7258490185915535997
+    },
+    {
+      "id": "blastoise-shell-3",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 2475511460376547054
+    },
+    {
+      "id": "blastoise-shell-4",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 2089528971712734877
+    },
+    {
+      "id": "blastoise-vector-0",
+      "prompt": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 492481470978742740
+    },
+    {
+      "id": "blastoise-vector-1",
+      "prompt": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 621837522462664374
+    },
+    {
+      "id": "blastoise-vector-2",
+      "prompt": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 7258490185915535997
+    },
+    {
+      "id": "blastoise-vector-3",
+      "prompt": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 2475511460376547054
+    },
+    {
+      "id": "blastoise-vector-4",
+      "prompt": "A full-body flat vector character illustration of blastoise, a Pokemon character, a bulky blue turtle with a cream belly and two hollow silver cannon barrels mounted on top of its brown back shell, both hands empty, three-quarter front view, centered on a plain solid warm ivory background",
+      "seed": 2089528971712734877
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}
