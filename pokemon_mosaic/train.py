@@ -84,6 +84,21 @@ class SpeciesBalancedSampler:
         return group[rng.randrange(len(group))]
 
 
+def cumulative_training_steps(stage_steps, initialization=None):
+    """Count each completed warm-start stage exactly once; accept old states."""
+    if type(stage_steps) is not int or stage_steps < 0:
+        raise ValueError("Training stage steps must be a nonnegative integer")
+    if initialization is None:
+        return stage_steps
+    completed = initialization.get("completed_steps")
+    cumulative = initialization.get("cumulative_steps", completed)
+    if type(completed) is not int or completed < 0:
+        raise ValueError("Parent completed_steps must be a nonnegative integer")
+    if type(cumulative) is not int or cumulative < completed:
+        raise ValueError("Parent cumulative_steps must be an integer at least completed_steps")
+    return stage_steps + cumulative
+
+
 def _validate_initialization(record, config):
     if record.get("model") != MODEL_ID or record.get("revision") != MODEL_REVISION:
         raise ValueError("Initial adapter model/revision differs from the approved base")
@@ -92,8 +107,9 @@ def _validate_initialization(record, config):
     digest = record.get("adapter_sha256", "")
     if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
         raise ValueError("Initial adapter SHA256 is invalid")
-    if not record.get("training_identity") or not isinstance(record.get("completed_steps"), int) or record["completed_steps"] < 0:
+    if not record.get("training_identity"):
         raise ValueError("Initial adapter lacks valid parent training identity/steps")
+    cumulative_training_steps(0, record)
 
 
 def initialization_record(adapter: Path, config: TrainingConfig) -> dict:
@@ -106,6 +122,7 @@ def initialization_record(adapter: Path, config: TrainingConfig) -> dict:
         raise ValueError("Initial adapter is not bound to a complete parent training record/SHA256")
     record = {"adapter_file": str(adapter), "adapter_sha256": digest,
               "training_identity": parent.get("identity"), "completed_steps": parent.get("completed_steps"),
+              "cumulative_steps": parent.get("cumulative_steps", parent.get("completed_steps")),
               "model": parent.get("model"), "revision": parent.get("revision"),
               "rank": parent.get("config", {}).get("rank")}
     _validate_initialization(record, config)
@@ -329,7 +346,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     save(config.steps, output, include_state=False)
     changed = sum(float((value.detach().float().cpu() - initial[key]).square().sum()) for key, value in get_peft_model_state_dict(unet).items())
     validate_adapter_update(changed, completed_before=first_step, requested_steps=config.steps)
-    record.update(status="complete", completed_steps=config.steps, cumulative_steps=config.steps + (initialization["completed_steps"] if initialization else 0), continued_from_step=first_step, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
+    record.update(status="complete", completed_steps=config.steps, cumulative_steps=cumulative_training_steps(config.steps, initialization), continued_from_step=first_step, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
     atomic_json(output / "training.json", record)
     print(json.dumps({"output": str(output), "adapter_sha256": record["adapter_sha256"], "elapsed_seconds": record["elapsed_seconds"]}), flush=True)
     return record

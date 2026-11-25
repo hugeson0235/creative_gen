@@ -179,6 +179,14 @@ def load_release(path, *, root=PROJECT_ROOT):
         expected_initialization={'adapter_sha256':data['initial_adapter_sha256'],
             'training_identity':initial['identity'],'model':MODEL_ID,'revision':MODEL_REVISION,
             'rank':rank,'completed_steps':initial.get('completed_steps')}
+        if 'cumulative_steps' in initialization:
+            parent_completed=initial.get('completed_steps')
+            parent_cumulative=initial.get('cumulative_steps',parent_completed)
+            if (type(parent_completed) is not int or parent_completed<0
+                or type(parent_cumulative) is not int or parent_cumulative<parent_completed
+                or type(initialization['cumulative_steps']) is not int):
+                raise ValueError('Initial training cumulative steps are invalid')
+            expected_initialization['cumulative_steps']=parent_cumulative
         if (initial.get('model')!=MODEL_ID or initial.get('revision')!=MODEL_REVISION
             or initial.get('config',{}).get('rank')!=rank
             or any(initialization.get(key)!=value for key,value in expected_initialization.items())):

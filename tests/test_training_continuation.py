@@ -137,3 +137,53 @@ class ContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'sampler'):
             load_resume_state(checkpoint,TrainingConfig(),self.metadata)
         self.assertNotEqual(training_identity(TrainingConfig(),self.metadata),legacy_identity)
+
+    def test_chained_warm_start_accounts_for_all_parent_stages(self):
+        from pokemon_mosaic.train import initialization_record, cumulative_training_steps
+        first=initialization_record(self.root,TrainingConfig())
+        self.assertEqual(first['cumulative_steps'],600)
+        self.assertEqual(cumulative_training_steps(3900,first),4500)
+        self.parent.update(completed_steps=3900,cumulative_steps=4500)
+        self.write_parent()
+        second=initialization_record(self.root,TrainingConfig())
+        self.assertEqual(second['completed_steps'],3900)
+        self.assertEqual(second['cumulative_steps'],4500)
+        self.assertEqual(cumulative_training_steps(1800,second),6300)
+        legacy=dict(first);legacy.pop('cumulative_steps')
+        self.assertEqual(cumulative_training_steps(3900,legacy),4500)
+
+    def test_parent_cumulative_steps_rejects_invalid_types_and_undercounts(self):
+        from pokemon_mosaic.train import initialization_record
+        for value in [True,None,'4500',4500.,599,-1]:
+            self.parent['cumulative_steps']=value
+            self.write_parent()
+            with self.subTest(cumulative=value),self.assertRaisesRegex(ValueError,'cumulative'):
+                initialization_record(self.root,TrainingConfig())
+
+    def test_release_rejects_optional_cumulative_lineage_mismatch(self):
+        from tests.test_release import fixture
+        from pokemon_mosaic.release import load_release
+        from pokemon_mosaic.core import file_sha256
+        path=fixture(self.root)
+        profile=json.loads(path.read_text())
+        adapter=self.root/'models/v1/adapter.safetensors'
+        adapter.parent.mkdir(parents=True)
+        adapter.write_bytes(b'our-parent-4500')
+        parent={'status':'complete','identity':'parent-4500','model':MODEL_ID,'revision':MODEL_REVISION,
+                'config':{'rank':8},'completed_steps':3900,'cumulative_steps':4500,
+                'adapter_sha256':file_sha256(adapter)}
+        parent_path=adapter.parent/'training.json';parent_path.write_text(json.dumps(parent))
+        profile.update(initial_adapter=adapter.relative_to(self.root).as_posix(),
+                       initial_training_record=parent_path.relative_to(self.root).as_posix(),
+                       initial_adapter_sha256=file_sha256(adapter),initial_training_record_sha256=file_sha256(parent_path))
+        selected=self.root/profile['training_record'];training=json.loads(selected.read_text())
+        training['initialization']={'adapter_sha256':file_sha256(adapter),'training_identity':'parent-4500',
+            'model':MODEL_ID,'revision':MODEL_REVISION,'rank':8,'completed_steps':3900,'cumulative_steps':4500}
+        def save():
+            selected.write_text(json.dumps(training));profile['training_record_sha256']=file_sha256(selected)
+            path.write_text(json.dumps(profile))
+        save();load_release(path,root=self.root)
+        training['initialization']['cumulative_steps']=3900
+        save()
+        with self.assertRaisesRegex(ValueError,'cumulative|initialization|parent'):
+            load_release(path,root=self.root)
