@@ -18,6 +18,7 @@ from PIL import Image
 from .core import MosaicConfig, atomic_json, file_sha256, stable_seed
 from .diffusion import DiffusionBackend, tensor_sha256
 from .export import atomic_image, export_node
+from .prompts import validate_prompt_plan
 
 
 def species_prompt(species):
@@ -63,12 +64,15 @@ def _load_tensor(path, expected_hash=None):
     return tensor
 
 
-def _cached_target(backend, config, prompt, seed, adapter_hash, cache):
+def _cached_target(backend, config, prompt, seed, adapter_hash, cache, *, negative_prompt=None):
     # Method, strength, tile grid and recursion deliberately excluded. Steps are
     # included because they change generation of the target itself.
     recipe = {'model': config.model, 'revision': config.revision, 'adapter_sha256': adapter_hash,
               'prompt': prompt, 'seed': seed, 'size': config.tile_size, 'steps': config.steps,
               'guidance': config.guidance, 'target_recipe_version': 1}
+    if negative_prompt is not None:
+        recipe['negative_prompt'] = negative_prompt
+        recipe['target_recipe_version'] = 2
     key = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
     path, metadata = Path(cache)/f'{key}.pt', Path(cache)/f'{key}.json'
     if metadata.is_file() and path.is_file():
@@ -126,7 +130,7 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
     return clean, record, False
 
 
-def generation_recipe(config, species, catalog, adapter_hash, *, pyramids=True):
+def generation_recipe(config, species, catalog, adapter_hash, *, pyramids=True, prompt_plan=None, release_sha256=None):
     """Pure requested identity; keep serialization stable for existing run hashes."""
     config.validate()
     entries = {entry['name']: entry for entry in catalog['species']}
@@ -142,31 +146,45 @@ def generation_recipe(config, species, catalog, adapter_hash, *, pyramids=True):
     recipe = {'config': asdict(config), 'species': species, 'evolution_path': path,
               'adapter_sha256': adapter_hash,
               'generation_version': 2 if config.method == 'guided' else 1, 'pyramids': pyramids}
+    if prompt_plan is not None:
+        recipe['prompts'] = validate_prompt_plan(prompt_plan, path)
+        recipe['generation_version'] = 3
+    if release_sha256 is not None:
+        if len(release_sha256) != 64 or any(c not in '0123456789abcdef' for c in release_sha256):
+            raise ValueError('release_sha256 must be a lowercase SHA256 digest')
+        recipe['release_sha256'] = release_sha256
     run_hash = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
     return recipe, run_hash
 
 
 def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
-                    target_cache=None, pyramids=True):
+                    target_cache=None, pyramids=True, prompt_plan=None, release_sha256=None):
     config.validate()
     output = Path(output)
     adapter = _adapter_file(adapter)
     adapter_hash = file_sha256(adapter)
-    recipe, run_hash = generation_recipe(config, species, catalog, adapter_hash, pyramids=pyramids)
+    recipe, run_hash = generation_recipe(config, species, catalog, adapter_hash, pyramids=pyramids, prompt_plan=prompt_plan, release_sha256=release_sha256)
     path = recipe['evolution_path']
     entries = {entry['name']: entry for entry in catalog['species']}
     state_path = output/'run.json'
     if state_path.is_file() and json.loads(state_path.read_text()).get('run_hash') != run_hash:
         raise ValueError('Output belongs to a different configuration/adapter; use a new directory')
     atomic_json(state_path, {'run_hash': run_hash, **recipe})
-    backend = backend or DiffusionBackend(config, adapter)
+    prompt_plan = recipe.get('prompts')
+    prompt_for = (lambda name: prompt_plan['species'][name]) if prompt_plan else species_prompt
+    negative_prompt = prompt_plan['negative_prompt'] if prompt_plan else None
+    backend = backend or DiffusionBackend(config, adapter, **({'negative_prompt':negative_prompt} if prompt_plan else {}))
     started = time.monotonic()
     root_seed = stable_seed(config.seed, species, 'target')
-    anchor, target_recipe = _cached_target(backend, config, species_prompt(species), root_seed,
-                                          adapter_hash, target_cache or output.parent/'.target-cache')
+    anchor, target_recipe = _cached_target(backend, config, prompt_for(species), root_seed,
+                                          adapter_hash, target_cache or output.parent/'.target-cache', negative_prompt=negative_prompt)
     manifest = {'schema_version': 1, 'root_id': 'root', 'method': config.method, 'species': species,
                 'config': asdict(config), 'adapter_sha256': adapter_hash, 'run_hash': run_hash,
                 'evolution_path': path, 'target_recipe': target_recipe, 'metrics': {}, 'nodes': {}}
+    if prompt_plan:
+        manifest['prompts'] = prompt_plan
+    if release_sha256:
+        manifest['release_sha256'] = release_sha256
     pending = [('root', species, None, None, anchor)]
     created = 1
     generated_tiles = resumed_tiles = 0
@@ -197,7 +215,7 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
                     pixel_crop = (target_canvas.crop((col*config.tile_size, row*config.tile_size,
                                   (col+1)*config.tile_size, (row+1)*config.tile_size))
                                   if target_canvas is not None else None)
-                    clean, tile, resumed = _tile(backend, initial, species_prompt(tile_species), tile_seed,
+                    clean, tile, resumed = _tile(backend, initial, prompt_for(tile_species), tile_seed,
                                                 config, output, node_id, row, col, run_hash,
                                                 target_image=pixel_crop)
                     resumed_tiles += int(resumed)
@@ -242,13 +260,15 @@ def main():
     parser.add_argument('--guidance-steps', type=int, default=5)
     parser.add_argument('--target-cache', type=Path)
     parser.add_argument('--no-pyramids', action='store_true')
+    parser.add_argument('--prompt-plan', type=Path, help='Explicit versioned JSON prompts and negative prompt')
+    parser.add_argument('--release-sha256', help='Digest of the explicit release recipe')
     args = parser.parse_args()
     config = MosaicConfig(**{key: getattr(args, key) for key in (
         'method','seed','grid','child_grid','steps','tile_size','strength','guidance',
         'expansion_fraction','max_nodes','guidance_weight','guidance_steps')})
     manifest = generate_mosaic(config, args.species, json.loads(args.catalog.read_text()),
                                args.adapter, args.output, target_cache=args.target_cache,
-                               pyramids=not args.no_pyramids)
+                               pyramids=not args.no_pyramids, prompt_plan=json.loads(args.prompt_plan.read_text()) if args.prompt_plan else None, release_sha256=args.release_sha256)
     print(json.dumps({'manifest': str(args.output/'manifest.json'), 'metrics': manifest['metrics']}, indent=2))
 
 

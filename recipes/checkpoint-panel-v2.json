@@ -1,0 +1,65 @@
+{
+  "samples": [
+    {
+      "id": "charizard",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 6127316484105323603
+    },
+    {
+      "id": "charmeleon",
+      "prompt": "A full body illustration of charmeleon, a Pokemon character, a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 1802350821292183574
+    },
+    {
+      "id": "venusaur",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 4492611294833433251
+    },
+    {
+      "id": "ivysaur",
+      "prompt": "A full body illustration of ivysaur, a Pokemon character, a blue-green quadruped with a closed pink flower bud and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 658447799523726135
+    },
+    {
+      "id": "blastoise",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 492481470978742740
+    },
+    {
+      "id": "wartortle",
+      "prompt": "A full body illustration of wartortle, a Pokemon character, a blue turtle with a brown shell, feathery ears and a fluffy white tail, centered on a plain solid warm ivory background",
+      "seed": 6999054617187987700
+    },
+    {
+      "id": "alakazam",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 3089129208543668668
+    },
+    {
+      "id": "kadabra",
+      "prompt": "A full body illustration of kadabra, a Pokemon character, a yellow creature with a long mustache, forehead star, brown torso and one silver spoon, centered on a plain solid pale lavender background",
+      "seed": 3590005121229704157
+    },
+    {
+      "id": "gengar",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 933580508187814486
+    },
+    {
+      "id": "haunter",
+      "prompt": "A full body illustration of haunter, a Pokemon character, a floating purple ghost with a triangular head and two detached clawed hands, centered on a plain solid warm ivory background",
+      "seed": 1531643473563751482
+    },
+    {
+      "id": "dragonite",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 6491392231861662764
+    },
+    {
+      "id": "dragonair",
+      "prompt": "A full body illustration of dragonair, a Pokemon character, a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads, centered on a plain solid pale lavender background",
+      "seed": 2564333994065858267
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}

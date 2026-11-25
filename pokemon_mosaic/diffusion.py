@@ -68,10 +68,11 @@ def gaussian_pyramid_loss(image, target):
 
 class DiffusionBackend:
     """One GPU, one native tile at a time. Import Diffusers only for real runs."""
-    def __init__(self, config, adapter: Path, device='cuda'):
+    def __init__(self, config, adapter: Path, device='cuda', *, negative_prompt=None):
         from diffusers import DDIMScheduler, StableDiffusionPipeline
         config.validate()
         self.config = config
+        self.negative_prompt = negative_prompt if negative_prompt is not None else 'text, watermark, signature, cropped, malformed, blurry'
         self.device = torch.device(device)
         self.dtype = torch.float16 if self.device.type == 'cuda' else torch.float32
         self.pipe = StableDiffusionPipeline.from_pretrained(
@@ -102,16 +103,17 @@ class DiffusionBackend:
         return torch.randn(shape, generator=generator, dtype=torch.float32).to(self.device, self.dtype)
 
     def _condition(self, prompt):
-        if prompt not in self.prompt_cache:
+        key = (prompt, self.negative_prompt)
+        if key not in self.prompt_cache:
             self.pipe.text_encoder.to(self.device)
             with torch.no_grad():
                 positive, negative = self.pipe.encode_prompt(
                     prompt, self.device, 1, True,
-                    negative_prompt='text, watermark, signature, cropped, malformed, blurry',
+                    negative_prompt=self.negative_prompt,
                 )
-            self.prompt_cache[prompt] = torch.cat([negative, positive]).detach().cpu()
+            self.prompt_cache[key] = torch.cat([negative, positive]).detach().cpu()
             self.pipe.text_encoder.to('cpu')
-        return self.prompt_cache[prompt].to(self.device)
+        return self.prompt_cache[key].to(self.device)
 
     def _predict(self, latent, timestep, condition, guidance):
         with torch.no_grad():

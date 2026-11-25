@@ -1,0 +1,180 @@
+"""Versioned release identity and evidence gates; all images use a CPU fake backend."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+from pokemon_mosaic.core import file_sha256, MODEL_ID, MODEL_REVISION
+from pokemon_mosaic.prompts import resolve_prompts
+from pokemon_mosaic.release import (BUNDLE_SOURCES, load_release, canonical_sha256, expected_tree,
+    completed_run, generate_release, verify_release, validate_verification,
+    figure_release, stage_release, bundle_release, generation_command)
+from tests.test_generation import CATALOG, FakeBackend
+
+
+def fixture(root):
+    for relative, raw in [('models/v2/adapter.safetensors', b'new own weights'),
+                          ('data/v2/metadata.jsonl', b'{"species":"charizard"}\n'),
+                          ('data/v2/provenance.json', b'{"source":"fixture"}')]:
+        path = root / relative; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(raw)
+    catalog = root/'data/catalog.json'; catalog.write_text(json.dumps(CATALOG))
+    training = root/'models/v2/training.json'
+    training.write_text(json.dumps({'status':'complete','model':MODEL_ID,'revision':MODEL_REVISION,
+        'completed_steps':42,'config':{'steps':42,'rank':8},
+        'adapter_sha256':file_sha256(root/'models/v2/adapter.safetensors'),
+        'dataset_metadata_sha256':file_sha256(root/'data/v2/metadata.jsonl'),
+        'dataset_provenance_sha256':file_sha256(root/'data/v2/provenance.json')}))
+    profile = {'schema_version':2,'name':'gallery-v2','species':['charizard'],
+        'methods':['bootstrap','guided'],'adapter':'models/v2/adapter.safetensors',
+        'catalog':'data/catalog.json','training_record':'models/v2/training.json',
+        'dataset_metadata':'data/v2/metadata.jsonl','dataset_provenance':'data/v2/provenance.json',
+        'output_root':'artifacts/gallery-v2','report_root':'runs/gallery-v2',
+        'figure':'docs/figures/gallery-v2.jpg','site_output':'web/dist/data',
+        'config':{'grid':2,'child_grid':2,'tile_size':64,'steps':4,'max_nodes':2,'expansion_fraction':.25},
+        'prompts':{'charizard':resolve_prompts('pokemon-v2',['charizard','charmeleon','charmander'])}}
+    for key in ['adapter','catalog','training_record','dataset_metadata','dataset_provenance']:
+        profile[key+'_sha256'] = file_sha256(root/profile[key])
+    path = root/'recipes/gallery-v2.json'; path.parent.mkdir(); path.write_text(json.dumps(profile))
+    return path
+
+
+def generate_fixture(release):
+    from pokemon_mosaic.generate import generate_mosaic
+    for species, method in release.pairs():
+        generate_mosaic(release.config(method),species,release.catalog,release.path('adapter'),
+            release.run_path(species,method),backend=FakeBackend(),
+            prompt_plan=release.data['prompts'][species],release_sha256=release.sha256)
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary=tempfile.TemporaryDirectory(); self.root=Path(self.temporary.name)
+        self.recipe=fixture(self.root)
+    def tearDown(self): self.temporary.cleanup()
+    def load(self): return load_release(self.recipe,root=self.root)
+    def test_canonical_recipe_hash_and_source_identity(self):
+        release=self.load(); data=json.loads(self.recipe.read_text())
+        self.assertEqual(release.sha256,canonical_sha256(data))
+        self.recipe.write_text(json.dumps(data,sort_keys=True,indent=4))
+        self.assertEqual(self.load().sha256,release.sha256)
+        (self.root/data['adapter']).write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'hash'): self.load()
+    def test_outside_paths_and_mismatched_training_evidence_are_rejected(self):
+        data=json.loads(self.recipe.read_text()); data['catalog']='../outside.json'
+        self.recipe.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'path|project'): self.load()
+        self.recipe=fixture_again(self.root,self.recipe)
+        data=json.loads(self.recipe.read_text()); training=self.root/data['training_record']
+        record=json.loads(training.read_text()); record['adapter_sha256']='0'*64
+        training.write_text(json.dumps(record)); data['training_record_sha256']=file_sha256(training)
+        self.recipe.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'training|adapter'): self.load()
+    def test_expected_tree_respects_budget_and_base_stage(self):
+        release=self.load(); tree=expected_tree(release,'charizard','bootstrap')
+        self.assertEqual((len(tree),sum(row['tiles'] for row in tree.values())),(2,8))
+        self.assertEqual(tree['root']['selected_tiles'],[[int(part) for part in next(key for key in tree if key!='root').split('-')[1:]]])
+        base=expected_tree(release,'charmander','bootstrap')
+        self.assertEqual((len(base),base['root']['tiles']),(1,0))
+    def test_selected_model_and_rank_are_validated_beyond_file_hashes(self):
+        data=json.loads(self.recipe.read_text()); path=self.root/data['training_record']; original=json.loads(path.read_text())
+        for key,value in [('model','wrong-base'),('revision','wrong-revision'),('config',{'steps':42,'rank':None})]:
+            record=dict(original); record[key]=value; path.write_text(json.dumps(record))
+            data['training_record_sha256']=file_sha256(path); self.recipe.write_text(json.dumps(data))
+            with self.subTest(key=key),self.assertRaisesRegex(ValueError,'model|revision|rank'): self.load()
+    def test_warm_start_sources_must_match_recorded_initialization(self):
+        data=json.loads(self.recipe.read_text()); adapter=self.root/'models/v1/adapter.safetensors'
+        adapter.parent.mkdir(); adapter.write_bytes(b'original own weights')
+        parent={'status':'complete','identity':'parent-600','completed_steps':600,'model':MODEL_ID,
+                'revision':MODEL_REVISION,'config':{'rank':8},'adapter_sha256':file_sha256(adapter)}
+        parent_path=adapter.parent/'training.json'; parent_path.write_text(json.dumps(parent))
+        data.update(initial_adapter=adapter.relative_to(self.root).as_posix(),
+                    initial_training_record=parent_path.relative_to(self.root).as_posix(),
+                    initial_adapter_sha256=file_sha256(adapter),initial_training_record_sha256=file_sha256(parent_path))
+        selected=self.root/data['training_record']; record=json.loads(selected.read_text())
+        record['initialization']={'adapter_sha256':parent['adapter_sha256'],'training_identity':'parent-600',
+            'model':MODEL_ID,'revision':MODEL_REVISION,'rank':8,'completed_steps':600}
+        selected.write_text(json.dumps(record)); data['training_record_sha256']=file_sha256(selected)
+        self.recipe.write_text(json.dumps(data)); self.load()
+        parent['identity']='different-parent'; parent_path.write_text(json.dumps(parent))
+        data['initial_training_record_sha256']=file_sha256(parent_path); self.recipe.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'initialization|parent'): self.load()
+    def test_completed_outputs_skip_but_missing_asset_requests_resume(self):
+        release=self.load(); generate_fixture(release)
+        with patch('pokemon_mosaic.release.subprocess.Popen',side_effect=AssertionError('GPU must not run')):
+            self.assertEqual(len(generate_release(release)),2)
+        manifest=completed_run(release,'charizard','bootstrap')
+        image=release.run_path('charizard','bootstrap')/manifest['nodes']['root']['tiles'][0]['image']
+        image.unlink()
+        self.assertIsNone(completed_run(release,'charizard','bootstrap'))
+    def test_changed_recipe_rejects_existing_runs_instead_of_overwriting(self):
+        release=self.load(); generate_fixture(release)
+        data=json.loads(self.recipe.read_text()); data['config']['strength']=.8
+        self.recipe.write_text(json.dumps(data)); changed=self.load()
+        with self.assertRaisesRegex(ValueError,'recipe|identity|configuration'):
+            completed_run(changed,'charizard','bootstrap')
+    def test_incomplete_tree_cannot_be_counted_as_complete(self):
+        release=self.load(); generate_fixture(release)
+        path=release.run_path('charizard','bootstrap')/'manifest.json'
+        manifest=json.loads(path.read_text()); outer=manifest['nodes']['root']
+        outer['selected_tiles']=[]
+        for tile in outer['tiles']: tile['child_id']=None
+        manifest['nodes']={'root':outer}; path.write_text(json.dumps(manifest))
+        self.assertIsNone(completed_run(release,'charizard','bootstrap'))
+    def test_verification_binds_full_source_manifests_and_run_files(self):
+        release=self.load(); generate_fixture(release); report=verify_release(release)
+        self.assertEqual((report['total_nodes'],report['total_tiles']),(4,16))
+        self.assertEqual(report['release_sha256'],release.sha256)
+        validate_verification(release)
+        path=release.run_path('charizard','guided')/'run.json'
+        path.write_text(path.read_text()+' ')
+        with self.assertRaisesRegex(ValueError,'evidence|hash|stale'): validate_verification(release)
+    def test_figure_staging_and_safe_bundle_bind_current_evidence(self):
+        release=self.load(); generate_fixture(release); verify_release(release)
+        figure_release(release,panel_size=128)
+        staged=stage_release(release)
+        self.assertEqual(staged['release_sha256'],release.sha256)
+        for relative in BUNDLE_SOURCES:
+            path=self.root/relative; path.parent.mkdir(parents=True,exist_ok=True)
+            if not path.exists(): path.write_text('source fixture\n')
+        qa=release.path('report_root')/'browser/report.json'; qa.parent.mkdir(parents=True)
+        qa_record={'release_sha256':release.sha256,'page_errors':[],
+            'tested_pairs':[{'species':s,'method':m} for s,m in release.pairs()],
+            'served_catalog':{'sha256':file_sha256(release.path('site_output')/'catalog.json'),'release_sha256':release.sha256},
+            'served_manifests':{}}
+        for entry in staged['gallery']:
+            path=release.path('site_output')/entry['manifest']; manifest=json.loads(path.read_text())
+            qa_record['served_manifests'][f'{entry["species"]}/{entry["method"]}']={
+                'sha256':file_sha256(path),'run_hash':manifest['run_hash'],'release_sha256':release.sha256}
+        qa.write_text(json.dumps(qa_record))
+        for relative in ['data/v2/images/source.png','models/v2/checkpoint-00042/state.pt','.env','web/.openai/hosting.json']:
+            path=self.root/relative; path.parent.mkdir(parents=True,exist_ok=True); path.write_bytes(b'excluded')
+        output=self.root/'deliverables/gallery-v2-research.zip'
+        first=bundle_release(release,output=output); raw=output.read_bytes()
+        self.assertEqual(bundle_release(release,output=output)['sha256'],first['sha256'])
+        self.assertEqual(raw,output.read_bytes())
+        with zipfile.ZipFile(output) as archive:
+            self.assertIn('models/v2/adapter.safetensors',archive.namelist())
+            self.assertIn('recipes/checkpoint-panel-v2.json',archive.namelist())
+            self.assertFalse(any('/images/' in n or any(part.startswith('checkpoint-') for part in Path(n).parts[:-1]) or '.openai' in n or n=='.env' for n in archive.namelist()))
+        original_qa=qa.read_text()
+        qa_record['served_manifests']['charizard/bootstrap']['run_hash']='wrong-served-run'
+        qa.write_text(json.dumps(qa_record))
+        with self.assertRaisesRegex(ValueError,'[Bb]rowser|served'): bundle_release(release,output=output)
+        qa.write_text(original_qa)
+        release.path('figure').write_bytes(b'changed figure')
+        with self.assertRaisesRegex(ValueError,'[Ff]igure|provenance'): bundle_release(release,output=output)
+    def test_generation_command_binds_resolved_prompts_and_release(self):
+        release=self.load(); command=generation_command(release,'charizard','guided')
+        self.assertIn('--release-sha256',command); self.assertIn(release.sha256,command)
+        self.assertIn('--prompt-plan',command); self.assertIn('--child-grid',command)
+
+
+def fixture_again(root,path):
+    # Restore the fixture without replacing its intentionally existing directory.
+    path.unlink(); path.parent.rmdir()
+    return fixture(root)
+
+
+if __name__=='__main__': unittest.main()

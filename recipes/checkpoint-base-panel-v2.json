@@ -1,0 +1,35 @@
+{
+  "samples": [
+    {
+      "id": "charmander",
+      "prompt": "A full body illustration of charmander, a Pokemon character, a small orange lizard with a rounded head, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 2045280144686607069
+    },
+    {
+      "id": "bulbasaur",
+      "prompt": "A full body illustration of bulbasaur, a Pokemon character, a small turquoise quadruped with dark patches and a green plant bulb on its back, centered on a plain solid warm ivory background",
+      "seed": 4747079632065817963
+    },
+    {
+      "id": "squirtle",
+      "prompt": "A full body illustration of squirtle, a Pokemon character, a small blue turtle with a brown shell, cream belly and curled tail, centered on a plain solid warm ivory background",
+      "seed": 7637121205497230860
+    },
+    {
+      "id": "abra",
+      "prompt": "A full body illustration of abra, a Pokemon character, a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail, centered on a plain solid pale lavender background",
+      "seed": 8505689858226798112
+    },
+    {
+      "id": "gastly",
+      "prompt": "A full body illustration of gastly, a Pokemon character, a floating black round head with large eyes and fangs surrounded by purple gas, centered on a plain solid warm ivory background",
+      "seed": 7584736902312945246
+    },
+    {
+      "id": "dratini",
+      "prompt": "A full body illustration of dratini, a Pokemon character, a small blue serpentine dragon with a white belly and white ear fins, centered on a plain solid pale lavender background",
+      "seed": 6696718585140162946
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}

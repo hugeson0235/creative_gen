@@ -52,7 +52,7 @@ def _checkpoint(path):
         raise ValueError(f'Invalid latent checkpoint: {path}') from error
 
 
-def validate_run_identity(directory, species, method, catalog, adapter, config, *, pyramids=True):
+def validate_run_identity(directory, species, method, catalog, adapter, config, *, pyramids=True, prompt_plan=None, release_sha256=None):
     """Recipe disagreement raises; callers may only resume missing/corrupt assets."""
     directory = Path(directory)
     _require(directory.name == method and directory.parent.name == species,
@@ -61,12 +61,16 @@ def validate_run_identity(directory, species, method, catalog, adapter, config, 
     adapter = Path(adapter)
     if adapter.is_dir():
         adapter = adapter/'pytorch_lora_weights.safetensors'
-    recipe, run_hash = generation_recipe(config, species, catalog, file_sha256(adapter), pyramids=pyramids)
+    recipe, run_hash = generation_recipe(config, species, catalog, file_sha256(adapter), pyramids=pyramids, prompt_plan=prompt_plan, release_sha256=release_sha256)
     run = json.loads((directory/'run.json').read_text())
     manifest = json.loads((directory/'manifest.json').read_text())
     _require(run == {'run_hash': run_hash, **recipe}, 'Stored run recipe does not match requested identity/current catalog')
     for key in ('config', 'species', 'evolution_path', 'adapter_sha256'):
         _require(manifest.get(key) == recipe[key], f'Manifest {key} recipe identity mismatch')
+    if prompt_plan is not None:
+        _require(manifest.get('prompts') == recipe['prompts'], 'Manifest explicit prompts mismatch')
+    if release_sha256 is not None:
+        _require(manifest.get('release_sha256') == release_sha256, 'Manifest release digest mismatch')
     _require(manifest.get('method') == method and manifest.get('run_hash') == run_hash,
              'Manifest method/run-hash recipe identity mismatch')
     _require(manifest.get('root_id') == 'root' and manifest.get('schema_version') == 1,
@@ -74,9 +78,9 @@ def validate_run_identity(directory, species, method, catalog, adapter, config, 
     return manifest, run
 
 
-def verify_run(directory, species, method, catalog, adapter, config, *, pyramids=True):
+def verify_run(directory, species, method, catalog, adapter, config, *, pyramids=True, prompt_plan=None, release_sha256=None):
     directory = Path(directory)
-    manifest, recipe = validate_run_identity(directory, species, method, catalog, adapter, config, pyramids=pyramids)
+    manifest, recipe = validate_run_identity(directory, species, method, catalog, adapter, config, pyramids=pyramids, prompt_plan=prompt_plan, release_sha256=release_sha256)
     _require(manifest.get('complete') is True, 'Manifest is not complete')
     nodes = manifest['nodes']
     _require('root' in nodes and 1 <= len(nodes) <= config.max_nodes, 'Invalid root/node budget')
@@ -131,7 +135,7 @@ def verify_run(directory, species, method, catalog, adapter, config, *, pyramids
             identity = tile['identity']
             initial = expanded[:, :, row*ah:(row+1)*ah, col*aw:(col+1)*aw].contiguous()
             _require(identity['run_hash'] == manifest['run_hash'] and identity['anchor_sha256'] == tensor_sha256(initial)
-                     and identity['prompt'] == species_prompt(predecessor) and identity['seed'] == tile['seed']
+                     and identity['prompt'] == (prompt_plan['species'][predecessor] if prompt_plan else species_prompt(predecessor)) and identity['seed'] == tile['seed']
                      and tile['seed'] == stable_seed(config.seed, node_id, 'tile', row, col), 'Tile recipe identity mismatch')
             if method == 'guided':
                 x, y = col*config.tile_size, row*config.tile_size

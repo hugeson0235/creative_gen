@@ -9,6 +9,39 @@ Two generation methods share one self-trained LoRA and the same generated global
 
 The browser reads exported images. It does not run diffusion or call a commercial model API.
 
+## Expanded versioned workflow
+
+The v2 workflow covers Charizard, Venusaur, Blastoise, Alakazam, Gengar and Dragonite, including both earlier stages in each line. Generated images use captioned plain backgrounds selected to contrast with the character; website colors are unchanged. [Data preparation](docs/DATA-v2.md) records the 54 source depictions, 324 background composites and 648 cached flip variants separately.
+
+```bash
+.venv/bin/python -m pokemon_mosaic.data_v2 --output data/pokemon-v2 --catalog data/catalog.json
+.venv/bin/python -m pokemon_mosaic.train \
+  --data data/pokemon-v2 --output models/pokemon-v2 \
+  --init-adapter models/pokemon-starters \
+  --steps 3900 --learning-rate 5e-5 --checkpoint-every 300
+.venv/bin/python scripts/sample_checkpoints.py \
+  --adapter models/pokemon-v2/checkpoint-00900 \
+  --panel recipes/checkpoint-panel-v2.json --output runs/panels-v2/cumulative-1500
+```
+
+Warm-starting loads our completed 600-step adapter before creating a fresh optimizer and RNG stream. It differs from `--resume`, which restores an interrupted run's exact optimizer, RNG and unchanged configuration. Checkpoint panels compare the same positive/negative prompts and seeds at cumulative 600/1500/3000/4500 updates; border-color diagnostics measure background consistency, not species recognition. The six base stages have a separate `recipes/checkpoint-base-panel-v2.json` sampling panel.
+
+The central `recipes/gallery-v2.json` binds the selected adapter, training/data records, source hashes, resolved prompts and complete species/method matrix. With those selected files available, reproduce and export through:
+
+```bash
+.venv/bin/python -m pokemon_mosaic.release generate --recipe recipes/gallery-v2.json
+.venv/bin/python -m pokemon_mosaic.release verify --recipe recipes/gallery-v2.json
+.venv/bin/python -m pokemon_mosaic.release stage --recipe recipes/gallery-v2.json
+.venv/bin/python -m pokemon_mosaic.release figure --recipe recipes/gallery-v2.json
+python3 -m http.server 3000 --directory web/dist
+# In another terminal, after Playwright setup described below:
+.venv/bin/python scripts/browser_check.py \
+  --expected-pairs recipes/gallery-v2.json --output runs/gallery-v2/browser
+.venv/bin/python -m pokemon_mosaic.release bundle --recipe recipes/gallery-v2.json
+```
+
+Generation is sequential by default. `--parallel-methods` prewarms shared targets and permits at most one bootstrap job and one guided job; use it only after measuring available GPU memory. Re-running generation repairs missing/corrupt assets for the identical recipe and rejects changed identities. The v2 bundle contains the selected and initial adapters, metadata, verification, comparison figure and source; original training images, base weights, optimizer states and full gallery pixels are excluded. It preserves the original `deliverables/research.zip`.
+
 ## Setup
 
 Use Python 3.10+ and an NVIDIA CUDA GPU. The tested host has a 20-GB GRID A100D-20C; PyTorch 2.5.1 uses CUDA 12.4. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
@@ -19,7 +52,7 @@ bash scripts/setup.sh
 
 The complete tested dependency set is in `requirements.lock`; direct dependencies are in `requirements.txt`. Model weights are downloaded by Hugging Face if they are not already cached. The exact base is `Manojb/stable-diffusion-2-base` at revision `64bf7b4f10eee35494b38d55c06c0c78cf8b44d0`. No pretrained Pokémon LoRA, ControlNet, refiner, or learned upscaler is loaded. SDXL is a possible future backend, not an implemented/tested training option here.
 
-## Data and training
+## Original starter baseline: data and training
 
 ```bash
 .venv/bin/python -m pokemon_mosaic.data --output data/pokemon --starters
@@ -62,7 +95,7 @@ Use the same parent output directory, seed, steps, guidance scale, and tile size
 
 The generator writes atomic per-tile image/latent checkpoints and checks their hashes before resume. Run the identical command to resume; changed configuration or adapter weights require a new output directory. `manifest.json` records the configuration, root recipe, seeds, hashes, selected children, metrics, scheduler, runtime, and GPU allocator peaks.
 
-The delivered gallery uses an 8×8 outer grid and 4×4 nested grids (`--grid 8 --child-grid 4`), two selected child nodes, and corrected pixel-target guidance with weight 0.5 over five early steps. The bootstrap recipe retains unused guidance fields of 2/8 for compatibility with its original checkpoints; they do not affect bootstrap sampling. Each run has 96 generated tiles. Reproduce all six delivered recipes with:
+The original starter gallery uses an 8×8 outer grid and 4×4 nested grids (`--grid 8 --child-grid 4`), two selected child nodes, and corrected pixel-target guidance with weight 0.5 over five early steps. Its bootstrap recipe retains unused guidance fields of 2/8 for compatibility with its original checkpoints; they do not affect bootstrap sampling. Each run has 96 generated tiles. Reproduce the six baseline recipes with:
 
 ```bash
 .venv/bin/python scripts/generate_gallery.py

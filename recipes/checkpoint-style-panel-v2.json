@@ -1,0 +1,35 @@
+{
+  "samples": [
+    {
+      "id": "charizard",
+      "prompt": "A full-body official character illustration of Charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain pale warm gray background.",
+      "seed": 6127316484105323603
+    },
+    {
+      "id": "venusaur",
+      "prompt": "A full-body official character illustration of Venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain warm ivory background.",
+      "seed": 4492611294833433251
+    },
+    {
+      "id": "blastoise",
+      "prompt": "A full-body official character illustration of Blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain warm ivory background.",
+      "seed": 492481470978742740
+    },
+    {
+      "id": "alakazam",
+      "prompt": "A full-body official character illustration of Alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain pale lavender background.",
+      "seed": 3089129208543668668
+    },
+    {
+      "id": "gengar",
+      "prompt": "A full-body official character illustration of Gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain warm ivory background.",
+      "seed": 933580508187814486
+    },
+    {
+      "id": "dragonite",
+      "prompt": "A full-body official character illustration of Dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain pale lavender background.",
+      "seed": 6491392231861662764
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}

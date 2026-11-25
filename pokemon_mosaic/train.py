@@ -11,11 +11,14 @@ import hashlib
 import json
 import math
 import random
+from collections import Counter, defaultdict
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .core import MODEL_ID, MODEL_REVISION, atomic_json, file_sha256
+
+SAMPLER_VERSION = "species-balanced-v1"
 
 
 @dataclass(frozen=True)
@@ -39,10 +42,17 @@ class TrainingConfig:
             raise ValueError("learning_rate must be finite and in (0, 0.1]")
 
 
-def training_identity(config: TrainingConfig, metadata: Path) -> str:
+def training_identity(config: TrainingConfig, metadata: Path, *, init_adapter_sha256: str | None = None) -> str:
     config.validate()
     value = {"config": asdict(config), "metadata_sha256": file_sha256(metadata), "model": MODEL_ID, "revision": MODEL_REVISION}
+    if init_adapter_sha256 is not None:
+        value["init_adapter_sha256"] = init_adapter_sha256
     records = [json.loads(line) for line in metadata.read_text().splitlines() if line.strip()]
+    species_counts = Counter(row.get("species", row.get("text", "unknown")) for row in records)
+    if len(set(species_counts.values())) > 1:
+        # Equal class counts have exactly the old index-sampling trajectory.
+        # Unequal classes change that algorithm and must reject legacy states.
+        value["sampler_version"] = SAMPLER_VERSION
     if any("file_name" in row for row in records):
         rows = load_training_rows(metadata)
         # Prepared datasets already bind image bytes through their validated
@@ -51,6 +61,87 @@ def training_identity(config: TrainingConfig, metadata: Path) -> str:
         if any(not row.get("prepared_sha256") for row in rows):
             value["image_sha256"] = [row["verified_sha256"] for row in rows]
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+class SpeciesBalancedSampler:
+    """Uniform classes, then uniform cached examples/flip variants per class."""
+    def __init__(self, species):
+        groups = defaultdict(list)
+        for index, name in enumerate(species):
+            groups[name].append(index)
+        if not groups:
+            raise ValueError("Cannot sample an empty species cache")
+        self.groups = list(groups.values())
+        self.count = len(species)
+        self.equal_counts = len({len(group) for group in self.groups}) == 1
+
+    def choose(self, rng):
+        # This is exactly uniform by species when counts match, and preserves
+        # the original nine-class run's RNG trajectory for strict legacy resume.
+        if self.equal_counts:
+            return rng.randrange(self.count)
+        group = self.groups[rng.randrange(len(self.groups))]
+        return group[rng.randrange(len(group))]
+
+
+def _validate_initialization(record, config):
+    if record.get("model") != MODEL_ID or record.get("revision") != MODEL_REVISION:
+        raise ValueError("Initial adapter model/revision differs from the approved base")
+    if record.get("rank") != config.rank:
+        raise ValueError("Initial adapter rank differs from training rank")
+    digest = record.get("adapter_sha256", "")
+    if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        raise ValueError("Initial adapter SHA256 is invalid")
+    if not record.get("training_identity") or not isinstance(record.get("completed_steps"), int) or record["completed_steps"] < 0:
+        raise ValueError("Initial adapter lacks valid parent training identity/steps")
+
+
+def initialization_record(adapter: Path, config: TrainingConfig) -> dict:
+    adapter = Path(adapter).resolve()
+    if adapter.is_dir():
+        adapter = adapter / "pytorch_lora_weights.safetensors"
+    parent = json.loads((adapter.parent / "training.json").read_text())
+    digest = file_sha256(adapter)
+    if parent.get("status") != "complete" or parent.get("adapter_sha256") != digest:
+        raise ValueError("Initial adapter is not bound to a complete parent training record/SHA256")
+    record = {"adapter_file": str(adapter), "adapter_sha256": digest,
+              "training_identity": parent.get("identity"), "completed_steps": parent.get("completed_steps"),
+              "model": parent.get("model"), "revision": parent.get("revision"),
+              "rank": parent.get("config", {}).get("rank")}
+    _validate_initialization(record, config)
+    return record
+
+
+def load_resume_state(resume, config, metadata):
+    import torch
+    state = torch.load(resume, map_location="cpu", weights_only=True)
+    if state.get("sampler_version", SAMPLER_VERSION) != SAMPLER_VERSION:
+        raise ValueError("Resume checkpoint uses an incompatible sampler version")
+    initialization = state.get("initialization")
+    if initialization is not None:
+        _validate_initialization(initialization, config)
+    digest = initialization["adapter_sha256"] if initialization else None
+    if state.get("identity") != training_identity(config, metadata, init_adapter_sha256=digest):
+        raise ValueError("Resume checkpoint does not match model, dataset, training configuration, or sampler version")
+    if not isinstance(state.get("step"), int) or not 0 <= state["step"] <= config.steps:
+        raise ValueError("Resume checkpoint step is outside the requested training run")
+    return state
+
+
+def load_initial_adapter_weights(unet, initialization):
+    from safetensors.torch import load_file
+    from diffusers.utils import convert_unet_state_dict_to_peft
+    from peft import get_peft_model_state_dict, set_peft_model_state_dict
+    if file_sha256(Path(initialization["adapter_file"])) != initialization["adapter_sha256"]:
+        raise ValueError("Initial adapter SHA256 changed before weight loading")
+    source = load_file(initialization["adapter_file"], device="cpu")
+    if any(not key.startswith("unet.") for key in source):
+        raise ValueError("Initial adapter must contain only the team's UNet LoRA weights")
+    converted = convert_unet_state_dict_to_peft({key.removeprefix("unet."): value for key, value in source.items()})
+    expected = get_peft_model_state_dict(unet)
+    if set(expected) != set(converted) or any(expected[key].shape != converted[key].shape for key in expected):
+        raise ValueError("Initial adapter tensors do not match the configured UNet LoRA architecture/rank")
+    set_peft_model_state_dict(unet, converted)
 
 
 def load_training_rows(metadata: Path) -> list[dict]:
@@ -81,11 +172,17 @@ def validate_adapter_update(delta: float, *, completed_before: int, requested_st
         raise RuntimeError("Training did not change the adapter weights")
 
 
-def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None = None) -> dict:
+def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None = None,
+          init_adapter: Path | None = None) -> dict:
+    if resume is not None and init_adapter is not None:
+        raise ValueError("--init-adapter and --resume are mutually exclusive")
     config.validate()
     metadata = Path(data) / "metadata.jsonl"
     rows = load_training_rows(metadata)
-    identity = training_identity(config, metadata)
+    state = load_resume_state(resume, config, metadata) if resume is not None else None
+    initialization = state.get("initialization") if state is not None else (
+        initialization_record(init_adapter, config) if init_adapter is not None else None)
+    identity = training_identity(config, metadata, init_adapter_sha256=(initialization["adapter_sha256"] if initialization else None))
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     if (output / "training.json").exists() and resume is None:
@@ -120,6 +217,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     vae.requires_grad_(False).eval()
     encoder.requires_grad_(False).eval()
     cached = []
+    cached_species = []
     with torch.no_grad():
         for index, row in enumerate(rows):
             with Image.open(row["image_path"]) as source:
@@ -133,6 +231,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
                 pixels = torch.from_numpy(np.array(augmented, dtype=np.float32) / 127.5 - 1).permute(2, 0, 1).unsqueeze(0).to(device, dtype=torch.float16)
                 latent = vae.encode(pixels).latent_dist.sample() * vae.config.scaling_factor
                 cached.append((latent.cpu(), embedding))
+                cached_species.append(row.get("species", row["text"]))
             print(f"Cached {index + 1}/{len(rows)}: {row.get('species', row['text'])}", flush=True)
     del vae, encoder
     torch.cuda.empty_cache()
@@ -142,15 +241,14 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     trainable = [p for p in unet.parameters() if p.requires_grad]
     for parameter in trainable:
         parameter.data = parameter.data.float()
+    if initialization is not None and resume is None:
+        load_initial_adapter_weights(unet, initialization)
     unet.enable_gradient_checkpointing()
     unet.train()
     optimizer = torch.optim.AdamW(trainable, lr=config.learning_rate, betas=(0.9, 0.999), weight_decay=0.01, eps=1e-8)
     scaler = torch.amp.GradScaler("cuda")
     first_step = 0
     if resume is not None:
-        state = torch.load(resume, map_location="cpu", weights_only=True)
-        if state["identity"] != identity:
-            raise ValueError("Resume checkpoint does not match model, dataset, and training configuration")
         set_peft_model_state_dict(unet, state["adapter"])
         optimizer.load_state_dict(state["optimizer"])
         scaler.load_state_dict(state["scaler"])
@@ -163,13 +261,18 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     initial = {key: value.detach().float().cpu().clone() for key, value in get_peft_model_state_dict(unet).items()}
     record = {
         "schema_version": 1, "status": "training", "identity": identity,
+        "sampler_version": SAMPLER_VERSION,
+        "initialization": initialization,
         "model": MODEL_ID, "revision": MODEL_REVISION, "config": asdict(config),
         "dataset_metadata_sha256": file_sha256(metadata),
         "verified_training_image_sha256": [row["verified_sha256"] for row in rows],
         "dataset_provenance_sha256": file_sha256(Path(data) / "provenance.json") if (Path(data) / "provenance.json").exists() else None,
         "training_images": len(rows), "cached_variants": len(cached),
+        "prepared_training_images": len(rows),
+        "unique_source_images": len({row.get("source_sha256") or row["verified_sha256"] for row in rows}),
+        "sampling": "uniform species then uniform prepared row/flip; equal-count legacy RNG preserved",
         "species": sorted({row.get("species", "unknown") for row in rows}),
-        "independent_validation": "Not available for singleton species; flips are training augmentation, not a holdout.",
+        "independent_validation": "No independent image holdout was constructed; prepared augmentation/flip variants are training data, not holdout images.",
         "gpu": torch.cuda.get_device_name(), "gpu_total_bytes": torch.cuda.get_device_properties(0).total_memory,
         "trainable_parameters": sum(p.numel() for p in trainable),
         "versions": {name: importlib.metadata.version(name) for name in ["torch", "diffusers", "transformers", "peft", "Pillow"]},
@@ -184,18 +287,19 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
         adapter = get_peft_model_state_dict(unet)
         StableDiffusionPipeline.save_lora_weights(destination, unet_lora_layers=convert_state_dict_to_diffusers(adapter), safe_serialization=True)
         if include_state:
-            state = {"identity": identity, "step": step, "adapter": {k: v.cpu() for k, v in adapter.items()}, "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(), "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(), "python_rng": rng.getstate()}
+            state = {"identity": identity, "sampler_version": SAMPLER_VERSION, "initialization": initialization, "step": step, "adapter": {k: v.cpu() for k, v in adapter.items()}, "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(), "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(), "python_rng": rng.getstate()}
             temporary = destination / "state.tmp"
             torch.save(state, temporary)
             temporary.replace(destination / "state.pt")
 
     print(f"Training {len(trainable)} adapter tensors / {record['trainable_parameters']:,} parameters for {config.steps} steps", flush=True)
+    sampler = SpeciesBalancedSampler(cached_species)
     with (output / "loss.jsonl").open("a" if resume else "w", buffering=1) as log:
         for step in range(first_step + 1, config.steps + 1):
             optimizer.zero_grad(set_to_none=True)
             accumulated = 0.0
             for _ in range(config.accumulation):
-                clean, embedding = cached[rng.randrange(len(cached))]
+                clean, embedding = cached[sampler.choose(rng)]
                 clean = clean.to(device)
                 embedding = embedding.to(device)
                 noise = torch.randn_like(clean)
@@ -225,7 +329,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     save(config.steps, output, include_state=False)
     changed = sum(float((value.detach().float().cpu() - initial[key]).square().sum()) for key, value in get_peft_model_state_dict(unet).items())
     validate_adapter_update(changed, completed_before=first_step, requested_steps=config.steps)
-    record.update(status="complete", completed_steps=config.steps, continued_from_step=first_step, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
+    record.update(status="complete", completed_steps=config.steps, cumulative_steps=config.steps + (initialization["completed_steps"] if initialization else 0), continued_from_step=first_step, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
     atomic_json(output / "training.json", record)
     print(json.dumps({"output": str(output), "adapter_sha256": record["adapter_sha256"], "elapsed_seconds": record["elapsed_seconds"]}), flush=True)
     return record
@@ -242,10 +346,12 @@ def main():
     parser.add_argument("--accumulation", type=int, default=1)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--checkpoint-every", type=int, default=100)
-    parser.add_argument("--resume", type=Path)
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument("--resume", type=Path)
+    start.add_argument("--init-adapter", type=Path, help="Warm start from our completed compatible adapter with fresh optimizer/RNG")
     args = parser.parse_args()
     config = TrainingConfig(steps=args.steps, rank=args.rank, learning_rate=args.learning_rate, resolution=args.resolution, accumulation=args.accumulation, seed=args.seed, checkpoint_every=args.checkpoint_every)
-    train(args.data, args.output, config, args.resume)
+    train(args.data, args.output, config, args.resume, args.init_adapter)
 
 
 if __name__ == "__main__":
