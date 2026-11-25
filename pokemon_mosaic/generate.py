@@ -18,7 +18,7 @@ from PIL import Image
 from .core import MosaicConfig, atomic_json, file_sha256, stable_seed
 from .diffusion import DiffusionBackend, tensor_sha256
 from .export import atomic_image, export_node
-from .prompts import validate_prompt_plan
+from .prompts import validate_prompt_plan, resolve_tile_context
 
 
 def species_prompt(species):
@@ -90,13 +90,15 @@ def _cached_target(backend, config, prompt, seed, adapter_hash, cache, *, negati
 
 
 def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash,
-          *, target_image=None):
+          *, target_image=None, controls=None):
     relative = f'nodes/{node_id}/tiles/{row}_{col}'
     checkpoint = Path(output)/(relative+'.pt')
     image_path = Path(output)/(relative+'.png')
     sidecar = Path(output)/(relative+'.json')
     identity = {'run_hash': run_hash, 'anchor_sha256': tensor_sha256(anchor),
                 'prompt': prompt, 'seed': seed}
+    if controls:
+        identity['controls'] = controls
     if config.method == 'guided':
         if target_image is None:
             raise ValueError('Guided tile requires its actual global pixel crop')
@@ -112,6 +114,7 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
         except (ValueError, KeyError, RuntimeError, OSError, EOFError):
             pass
     kwargs = {'target_image': target_image} if config.method == 'guided' else {}
+    kwargs.update(controls or {})
     clean = backend.sample_tile(anchor, prompt, seed, config, **kwargs).detach().cpu()
     if not torch.isfinite(clean).all():
         raise FloatingPointError('Backend returned a nonfinite tile')
@@ -205,7 +208,7 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
                                      mode='bicubic', align_corners=False)
             target_canvas = (target.convert('RGB').resize(
                 (node_grid*config.tile_size, node_grid*config.tile_size), Image.Resampling.LANCZOS)
-                if config.method == 'guided' else None)
+                if config.method == 'guided' or (prompt_plan and 'tile_context' in prompt_plan) else None)
             may_recurse = entries[tile_species].get('predecessor') is not None
             selected = set(select_expansions(node_grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
             for row in range(node_grid):
@@ -215,9 +218,10 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
                     pixel_crop = (target_canvas.crop((col*config.tile_size, row*config.tile_size,
                                   (col+1)*config.tile_size, (row+1)*config.tile_size))
                                   if target_canvas is not None else None)
-                    clean, tile, resumed = _tile(backend, initial, prompt_for(tile_species), tile_seed,
+                    context = resolve_tile_context(prompt_plan, tile_species, config.seed, node_id, row, col, pixel_crop)
+                    clean, tile, resumed = _tile(backend, initial, context['prompt'] or prompt_for(tile_species), tile_seed,
                                                 config, output, node_id, row, col, run_hash,
-                                                target_image=pixel_crop)
+                                                target_image=pixel_crop, controls=context['controls'])
                     resumed_tiles += int(resumed)
                     generated_tiles += int(not resumed)
                     if (row, col) in selected and created < config.max_nodes:

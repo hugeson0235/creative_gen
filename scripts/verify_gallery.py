@@ -17,6 +17,7 @@ from PIL import Image, ImageChops
 from pokemon_mosaic.core import file_sha256, stable_seed
 from pokemon_mosaic.diffusion import tensor_sha256
 from pokemon_mosaic.generate import generation_recipe, species_prompt
+from pokemon_mosaic.prompts import resolve_tile_context
 
 
 def _require(condition, message):
@@ -138,8 +139,12 @@ def verify_run(directory, species, method, catalog, adapter, config, *, pyramids
             _require(isinstance(clean, torch.Tensor) and torch.isfinite(clean).all() and tensor_sha256(clean) == tile['latent_sha256'], 'Tile latent hash mismatch')
             identity = tile['identity']
             initial = expanded[:, :, row*ah:(row+1)*ah, col*aw:(col+1)*aw].contiguous()
+            x, y = col*config.tile_size, row*config.tile_size
+            pixel_crop = target_canvas.crop((x,y,x+config.tile_size,y+config.tile_size))
+            context = resolve_tile_context(prompt_plan, predecessor, config.seed, node_id, row, col, pixel_crop)
+            _require(identity.get('controls',{}) == context['controls'], 'Tile guidance controls mismatch')
             _require(identity['run_hash'] == manifest['run_hash'] and identity['anchor_sha256'] == tensor_sha256(initial)
-                     and identity['prompt'] == (prompt_plan['species'][predecessor] if prompt_plan else species_prompt(predecessor)) and identity['seed'] == tile['seed']
+                     and identity['prompt'] == (context['prompt'] or species_prompt(predecessor)) and identity['seed'] == tile['seed']
                      and tile['seed'] == stable_seed(config.seed, node_id, 'tile', row, col), 'Tile recipe identity mismatch')
             if method == 'guided':
                 x, y = col*config.tile_size, row*config.tile_size

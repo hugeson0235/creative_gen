@@ -8,12 +8,13 @@ the singleton-per-species pilot does not repeatedly run the VAE/text encoder.
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import random
 from collections import Counter, defaultdict
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import InitVar, asdict, dataclass
 from pathlib import Path
 
 from .core import MODEL_ID, MODEL_REVISION, atomic_json, file_sha256
@@ -30,6 +31,12 @@ class TrainingConfig:
     accumulation: int = 1
     seed: int = 2026
     checkpoint_every: int = 100
+    # InitVar keeps dataclasses.asdict(default_config) identical to v1/v2.
+    # Nondefault objectives are serialized explicitly by training_config_dict.
+    foreground_weight: InitVar[float] = 1
+
+    def __post_init__(self, foreground_weight):
+        object.__setattr__(self, "foreground_weight", foreground_weight)
 
     def validate(self):
         for name in ["steps", "rank", "accumulation", "checkpoint_every"]:
@@ -40,11 +47,38 @@ class TrainingConfig:
             raise ValueError("resolution must be at least 64 and divisible by eight")
         if not math.isfinite(self.learning_rate) or not 0 < self.learning_rate <= 0.1:
             raise ValueError("learning_rate must be finite and in (0, 0.1]")
+        _validate_foreground_weight(self.foreground_weight)
+
+
+def _validate_foreground_weight(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 1:
+        raise ValueError("foreground_weight must be finite and at least one")
+
+
+def training_config_dict(config: TrainingConfig) -> dict:
+    """Keep the legacy 1:1 configuration byte identity; bind other weights."""
+    config.validate()
+    result = asdict(config)
+    if config.foreground_weight != 1:
+        # argparse produces floats; API callers commonly pass integer 2.
+        result["foreground_weight"] = float(config.foreground_weight)
+    return result
+
+
+def training_objective(config: TrainingConfig) -> dict:
+    config.validate()
+    if config.foreground_weight == 1:
+        return {"name": "denoising-mse", "version": 1,
+                "normalization": "mean squared error over batch, channels and pixels"}
+    return {"name": "native-alpha-weighted-denoising-mse", "version": 1,
+            "foreground_weight": float(config.foreground_weight), "background_weight": 1,
+            "mask": "native alpha in [0,1]; identical horizontal flip; area downsample to latent resolution",
+            "normalization": "sum(weight * channel_mean_squared_error) / sum(weight)"}
 
 
 def training_identity(config: TrainingConfig, metadata: Path, *, init_adapter_sha256: str | None = None) -> str:
     config.validate()
-    value = {"config": asdict(config), "metadata_sha256": file_sha256(metadata), "model": MODEL_ID, "revision": MODEL_REVISION}
+    value = {"config": training_config_dict(config), "metadata_sha256": file_sha256(metadata), "model": MODEL_ID, "revision": MODEL_REVISION}
     if init_adapter_sha256 is not None:
         value["init_adapter_sha256"] = init_adapter_sha256
     records = [json.loads(line) for line in metadata.read_text().splitlines() if line.strip()]
@@ -53,13 +87,17 @@ def training_identity(config: TrainingConfig, metadata: Path, *, init_adapter_sh
         # Equal class counts have exactly the old index-sampling trajectory.
         # Unequal classes change that algorithm and must reject legacy states.
         value["sampler_version"] = SAMPLER_VERSION
-    if any("file_name" in row for row in records):
-        rows = load_training_rows(metadata)
+    if any("file_name" in row for row in records) or config.foreground_weight != 1:
+        rows = load_training_rows(metadata, foreground_weight=config.foreground_weight,
+                                  resolution=config.resolution)
         # Prepared datasets already bind image bytes through their validated
         # prepared_sha256 fields inside the metadata hash. Local manifests
         # without those fields need an explicit image-hash identity component.
         if any(not row.get("prepared_sha256") for row in rows):
             value["image_sha256"] = [row["verified_sha256"] for row in rows]
+        if config.foreground_weight != 1:
+            value["objective"] = training_objective(config)
+            value["foreground_mask_sha256"] = [row["verified_foreground_mask_sha256"] for row in rows]
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
@@ -161,7 +199,55 @@ def load_initial_adapter_weights(unet, initialization):
     set_peft_model_state_dict(unet, converted)
 
 
-def load_training_rows(metadata: Path) -> list[dict]:
+def load_foreground_mask(row: dict, *, resolution: int):
+    """Recheck the exact bytes immediately before caching a validated L mask."""
+    from PIL import Image
+    path = Path(row["foreground_mask_path"])
+    raw = path.read_bytes()
+    expected = row["verified_foreground_mask_sha256"]
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError(f"Foreground mask SHA256/hash mismatch: {path.name}")
+    with Image.open(io.BytesIO(raw)) as source:
+        if source.mode != "L" or source.size != (resolution, resolution):
+            raise ValueError("Foreground mask must be an L image matching the training image dimensions/resolution")
+        return source.copy()
+
+
+def latent_foreground_mask(mask, size, *, flipped=False):
+    """Apply the image's flip before preserving alpha coverage at latent scale."""
+    import numpy as np
+    import torch
+    import torch.nn.functional as F
+    from PIL import ImageOps
+    if mask.mode != "L" or len(size) != 2 or any(type(value) is not int or value < 1 for value in size):
+        raise ValueError("An L alpha mask and a positive latent height/width are required")
+    transformed = ImageOps.mirror(mask) if flipped else mask
+    values = torch.from_numpy(np.array(transformed, dtype=np.float32, copy=True)).div(255)
+    return F.interpolate(values[None, None], size=tuple(size), mode="area")
+
+
+def denoising_loss(prediction, target, *, foreground_mask=None, foreground_weight=1):
+    """Normalized alpha weighting without changing the legacy MSE operation."""
+    import torch
+    import torch.nn.functional as F
+    _validate_foreground_weight(foreground_weight)
+    if foreground_weight == 1:
+        return F.mse_loss(prediction.float(), target.float())
+    if prediction.shape != target.shape or prediction.ndim != 4:
+        raise ValueError("Weighted denoising expects matching NCHW prediction/target tensors")
+    expected = (prediction.shape[0], 1, prediction.shape[2], prediction.shape[3])
+    if foreground_mask is None or tuple(foreground_mask.shape) != expected:
+        raise ValueError("Foreground mask must have shape N1HW matching the denoising tensors")
+    mask = foreground_mask.to(device=prediction.device, dtype=torch.float32)
+    if not torch.isfinite(mask).all() or (mask < 0).any() or (mask > 1).any():
+        raise ValueError("Foreground alpha mask must be finite and in [0,1]")
+    weights = 1 + (foreground_weight - 1) * mask
+    errors = (prediction.float() - target.float()).square().mean(dim=1, keepdim=True)
+    return (errors * weights).sum() / weights.sum()
+
+
+def load_training_rows(metadata: Path, *, foreground_weight=1, resolution=512) -> list[dict]:
+    _validate_foreground_weight(foreground_weight)
     metadata = Path(metadata).resolve()
     rows = []
     for line in metadata.read_text().splitlines():
@@ -176,7 +262,26 @@ def load_training_rows(metadata: Path) -> list[dict]:
         actual_hash = file_sha256(image)
         if row.get("prepared_sha256") and row["prepared_sha256"] != actual_hash:
             raise ValueError(f"Prepared image hash mismatch: {row['file_name']}")
-        rows.append({**row, "image_path": str(image), "verified_sha256": actual_hash})
+        verified = {**row, "image_path": str(image), "verified_sha256": actual_hash}
+        if foreground_weight != 1:
+            from PIL import Image, ImageOps
+            name, digest = row.get("foreground_mask_file_name"), row.get("foreground_mask_sha256")
+            if not isinstance(name, str) or not name or Path(name).is_absolute() or ".." in Path(name).parts:
+                raise ValueError("Foreground mask requires a safe relative foreground_mask_file_name")
+            if not isinstance(digest, str) or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+                raise ValueError("Foreground mask requires a valid foreground_mask_sha256")
+            path = metadata.parent / name
+            if any(part.is_symlink() for part in [path, *path.parents] if part.is_relative_to(metadata.parent)):
+                raise ValueError("Foreground mask symlinks are not permitted")
+            path = path.resolve()
+            if not path.is_relative_to(metadata.parent) or not path.is_file():
+                raise ValueError("Invalid foreground mask path")
+            with Image.open(image) as source:
+                if ImageOps.exif_transpose(source).size != (resolution, resolution):
+                    raise ValueError("Training image dimensions must match the foreground mask canvas/resolution")
+            verified.update(foreground_mask_path=str(path), verified_foreground_mask_sha256=digest)
+            load_foreground_mask(verified, resolution=resolution)
+        rows.append(verified)
     if not rows:
         raise ValueError("Training dataset is empty")
     return rows
@@ -195,7 +300,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
         raise ValueError("--init-adapter and --resume are mutually exclusive")
     config.validate()
     metadata = Path(data) / "metadata.jsonl"
-    rows = load_training_rows(metadata)
+    rows = load_training_rows(metadata, foreground_weight=config.foreground_weight, resolution=config.resolution)
     state = load_resume_state(resume, config, metadata) if resume is not None else None
     initialization = state.get("initialization") if state is not None else (
         initialization_record(init_adapter, config) if init_adapter is not None else None)
@@ -208,7 +313,6 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
     import importlib.metadata
     import numpy as np
     import torch
-    import torch.nn.functional as F
     from PIL import Image, ImageOps
     from diffusers import AutoencoderKL, DDPMScheduler, StableDiffusionPipeline, UNet2DConditionModel
     from diffusers.utils import convert_state_dict_to_diffusers
@@ -241,13 +345,17 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
                 rgba = ImageOps.exif_transpose(source).convert("RGBA")
                 image = Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba).convert("RGB")
                 image = ImageOps.fit(image, (config.resolution, config.resolution), method=Image.Resampling.LANCZOS)
+            mask = (load_foreground_mask(row, resolution=config.resolution)
+                    if config.foreground_weight != 1 else None)
             tokens = tokenizer(row["text"], max_length=tokenizer.model_max_length, padding="max_length", truncation=True, return_tensors="pt").input_ids.to(device)
             embedding = encoder(tokens)[0].cpu()
             for flipped in [False, True]:
                 augmented = ImageOps.mirror(image) if flipped else image
                 pixels = torch.from_numpy(np.array(augmented, dtype=np.float32) / 127.5 - 1).permute(2, 0, 1).unsqueeze(0).to(device, dtype=torch.float16)
                 latent = vae.encode(pixels).latent_dist.sample() * vae.config.scaling_factor
-                cached.append((latent.cpu(), embedding))
+                latent_mask = (latent_foreground_mask(mask, tuple(latent.shape[-2:]), flipped=flipped)
+                               if mask is not None else None)
+                cached.append((latent.cpu(), embedding, latent_mask))
                 cached_species.append(row.get("species", row["text"]))
             print(f"Cached {index + 1}/{len(rows)}: {row.get('species', row['text'])}", flush=True)
     del vae, encoder
@@ -280,7 +388,8 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
         "schema_version": 1, "status": "training", "identity": identity,
         "sampler_version": SAMPLER_VERSION,
         "initialization": initialization,
-        "model": MODEL_ID, "revision": MODEL_REVISION, "config": asdict(config),
+        "model": MODEL_ID, "revision": MODEL_REVISION, "config": training_config_dict(config),
+        "training_objective": training_objective(config),
         "dataset_metadata_sha256": file_sha256(metadata),
         "verified_training_image_sha256": [row["verified_sha256"] for row in rows],
         "dataset_provenance_sha256": file_sha256(Path(data) / "provenance.json") if (Path(data) / "provenance.json").exists() else None,
@@ -297,6 +406,8 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
         "attention_backend": "PyTorch scaled_dot_product_attention (Diffusers default)",
         "training_reference": "https://github.com/huggingface/diffusers/blob/v0.35.1/examples/text_to_image/train_text_to_image_lora.py",
     }
+    if config.foreground_weight != 1:
+        record["verified_foreground_mask_sha256"] = [row["verified_foreground_mask_sha256"] for row in rows]
     atomic_json(output / "training.json", record)
 
     def save(step: int, destination: Path, include_state: bool):
@@ -316,7 +427,7 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
             optimizer.zero_grad(set_to_none=True)
             accumulated = 0.0
             for _ in range(config.accumulation):
-                clean, embedding = cached[sampler.choose(rng)]
+                clean, embedding, foreground_mask = cached[sampler.choose(rng)]
                 clean = clean.to(device)
                 embedding = embedding.to(device)
                 noise = torch.randn_like(clean)
@@ -327,7 +438,8 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
                     raise ValueError(f"Unsupported training prediction type {scheduler.config.prediction_type}")
                 with torch.autocast("cuda", dtype=torch.float16):
                     prediction = unet(noisy, timesteps, encoder_hidden_states=embedding).sample
-                    loss = F.mse_loss(prediction.float(), target.float()) / config.accumulation
+                    loss = denoising_loss(prediction, target, foreground_mask=foreground_mask,
+                                          foreground_weight=config.foreground_weight) / config.accumulation
                 if not torch.isfinite(loss):
                     raise RuntimeError(f"Nonfinite loss at step {step}")
                 scaler.scale(loss).backward()
@@ -363,11 +475,13 @@ def main():
     parser.add_argument("--accumulation", type=int, default=1)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--checkpoint-every", type=int, default=100)
+    parser.add_argument("--foreground-weight", type=float, default=1,
+                        help="Native-alpha foreground weight relative to background (default: legacy 1:1 MSE)")
     start = parser.add_mutually_exclusive_group()
     start.add_argument("--resume", type=Path)
     start.add_argument("--init-adapter", type=Path, help="Warm start from our completed compatible adapter with fresh optimizer/RNG")
     args = parser.parse_args()
-    config = TrainingConfig(steps=args.steps, rank=args.rank, learning_rate=args.learning_rate, resolution=args.resolution, accumulation=args.accumulation, seed=args.seed, checkpoint_every=args.checkpoint_every)
+    config = TrainingConfig(steps=args.steps, rank=args.rank, learning_rate=args.learning_rate, resolution=args.resolution, accumulation=args.accumulation, seed=args.seed, checkpoint_every=args.checkpoint_every, foreground_weight=args.foreground_weight)
     train(args.data, args.output, config, args.resume, args.init_adapter)
 
 

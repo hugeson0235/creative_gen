@@ -1,0 +1,745 @@
+{
+  "backgrounds": [
+    {
+      "author": "SpessiG",
+      "commons_sha1": "77503952fb9f6245d2c5c0f70eb6f2f92ea87399",
+      "description": "a shaded forest with tree trunks, dense green foliage and filtered daylight",
+      "key": "forest",
+      "license": "CC0-1.0",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "143160055": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/143160055",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Landscape_of_a_wild_forest.jpg",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "SpessiG"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "Forests|CC-Zero|Self-published work|Images from Wiki Science Competition 2023 in Italy|Uploaded via Campaign:wsc-it|Wildlife and nature images from Wiki Science Competition 2023"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2023-12-30 17:51:18"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "2023-06-25 20:34:44"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "forest"
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "cc0"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "CC0"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Landscape of a wild forest"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Zero, Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "77503952fb9f6245d2c5c0f70eb6f2f92ea87399",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Landscape_of_a_wild_forest.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 143160055,
+              "revisions": [
+                {
+                  "parentid": 1142609364,
+                  "revid": 1142609642
+                }
+              ],
+              "title": "File:Landscape of a wild forest.jpg"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/forest.commons.json",
+      "license_snapshot_sha256": "1426250df2d98febf1350e978635bd70b0ce9ccab6bce0f4aefe3b08327d9647",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3ALandscape+of+a+wild+forest.jpg",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Landscape_of_a_wild_forest.jpg",
+      "retrieved_date": "2026-11-26",
+      "sha256": "2f9f01326230bf9166eec430eb6d14cac69412d6cf6e2ecc7a25970683e4ddea",
+      "source_file": "source/backgrounds/forest.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Landscape_of_a_wild_forest.jpg",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3ALandscape+of+a+wild+forest.jpg&oldid=1142609642",
+      "title": "Landscape of a wild forest.jpg"
+    },
+    {
+      "author": "Yinan Chen",
+      "commons_sha1": "5f48a5cb3ec886e56d1978cb4df8d2fe0d8189b9",
+      "description": "a sandy lakeshore with rippling water, bare trees and a cloudy blue sky",
+      "key": "lake",
+      "license": "public-domain-dedication",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "33641099": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/33641099",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Gfp-yellowstone-lake-shoreline.jpg",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"http://www.goodfreephotos.com\">Yinan Chen</a>"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "Taken with Canon EOS 550D|Yellowstone Lake|Yellowstone Lake State Park|Images from goodfreephotos.com|Import by User:Slick-o-bot/Images from goodfreephotos.com/Wisconsin|Media needing category review as of 29 June 2014|Lake shores of Wyoming"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<a rel=\"nofollow\" class=\"external text\" href=\"http://www.goodfreephotos.com\">www.goodfreephotos.com</a> (<a rel=\"nofollow\" class=\"external text\" href=\"http://www.goodfreephotos.com/places/wisconsin/yellowstone-lake-state-park/\">gallery</a>, <a rel=\"nofollow\" class=\"external text\" href=\"http://www.goodfreephotos.com/places/wisconsin/yellowstone-lake-state-park/yellowstone-lake-shoreline.jpg.php\">image</a>)"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2014-06-29 02:28:13"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "2014-04-12"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "Pictures and scenes from Yellowstone Lake State Park in Wisconsin\nPart of the shoreline of Yellowstone Lake in the early spring"
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "pd"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "Public Domain"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Gfp-yellowstone-lake-shoreline"
+                    },
+                    "Permission": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "<table style=\"width:100%; clear:both; text-align:center; margin:0.5em auto; background-color:var(--background-color-neutral-subtle, #f8f9fa); border: 2px solid var(--border-color-subtle, #c8ccd1); padding: 0; border-spacing: 8px; color:var(--color-base, #202122);\" dir=\"ltr\" class=\"layouttemplate licensetpl\" lang=\"\">\n<tbody><tr>\n<td style=\"width:90px;\"><span class=\"skin-invert-image\" typeof=\"mw:File\"><span title=\"Creative Commons\"><img alt=\"Creative Commons\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Cc.logo.circle.svg/40px-Cc.logo.circle.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"28\" height=\"28\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Cc.logo.circle.svg/60px-Cc.logo.circle.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"64\" data-file-height=\"64\"></span></span> <span typeof=\"mw:File\"><span title=\"Public domain\"><img alt=\"Public domain\" src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/PD-icon.svg/40px-PD-icon.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"28\" height=\"28\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/PD-icon.svg/60px-PD-icon.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"196\" data-file-height=\"196\"></span></span>\n</td>\n<td><i>This file has been released explicitly into the public domain by its author, using the <a href=\"https://en.wikipedia.org/wiki/Creative_Commons\" class=\"extiw\" title=\"w:Creative Commons\">Creative Commons</a> <a rel=\"nofollow\" class=\"external text\" href=\"https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/\">Public Domain Dedication</a> formerly <a rel=\"nofollow\" class=\"external text\" href=\"https://creativecommons.org/licenses/publicdomain/\">here</a></i>\n<p><i>This file may be used <b>for any purpose</b> including unrestricted redistribution, commercial use, and modification.</i>\n</p>\n<hr>\n<div style=\"font-size:10px\"> <span typeof=\"mw:File\"><a href=\"//commons.wikimedia.org/wiki/File:Ambox_warning_pn.svg\" class=\"mw-file-description\"><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Ambox_warning_pn.svg/20px-Ambox_warning_pn.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"20\" height=\"17\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Ambox_warning_pn.svg/40px-Ambox_warning_pn.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"512\" data-file-height=\"445\"></a></span> Note: Creative Commons has retired this legal tool and does not recommend that it be applied to works. It is recommended you use <a href=\"//commons.wikimedia.org/wiki/Template:Cc-zero\" title=\"Template:Cc-zero\"><span style=\"font-family:monospace,monospace;\">{{Cc-zero}}</span></a> instead.<br><span typeof=\"mw:File\"><a href=\"//commons.wikimedia.org/wiki/File:PDmaybe-icon.svg\" class=\"mw-file-description\"><img src=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/PDmaybe-icon.svg/20px-PDmaybe-icon.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail\" decoding=\"async\" loading=\"lazy\" width=\"20\" height=\"20\" class=\"mw-file-element\" srcset=\"https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/PDmaybe-icon.svg/40px-PDmaybe-icon.svg.png?utm_source=commons.wikimedia.org&amp;utm_campaign=parser&amp;utm_content=thumbnail 2x\" data-file-width=\"200\" data-file-height=\"200\"></a></span> This legal tool may not be effective or applicable in non-US jurisdictions.</div><span class=\"licensetpl_long\" style=\"display: none\">Creative Commons Public Domain Dedication</span><span class=\"licensetpl_short\" style=\"display: none\">Public Domain</span><span class=\"licensetpl_link\" style=\"display: none\">https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/</span><span class=\"licensetpl_attr_req licensetpl_link_req\" style=\"display: none\">false</span>\n</td></tr></tbody></table>"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "5f48a5cb3ec886e56d1978cb4df8d2fe0d8189b9",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/1/11/Gfp-yellowstone-lake-shoreline.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 33641099,
+              "revisions": [
+                {
+                  "parentid": 1207132836,
+                  "revid": 1272770115
+                }
+              ],
+              "title": "File:Gfp-yellowstone-lake-shoreline.jpg"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/lake.commons.json",
+      "license_snapshot_sha256": "a63eb2a8edfb8f47b08e45a839558a9692ff435d5ab1f3340699f01b7795a9b7",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3AGfp-yellowstone-lake-shoreline.jpg",
+      "license_url": "https://web.archive.org/web/20230926203737/https://creativecommons.org/licenses/publicdomain/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/1/11/Gfp-yellowstone-lake-shoreline.jpg",
+      "retrieved_date": "2026-11-26",
+      "sha256": "466a2f11daae515705fa894c8718ec8fa3e0d1644a1c18edcaf95055f9f4a5b5",
+      "source_file": "source/backgrounds/lake.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Gfp-yellowstone-lake-shoreline.jpg",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3AGfp-yellowstone-lake-shoreline.jpg&oldid=1272770115",
+      "title": "Gfp-yellowstone-lake-shoreline.jpg"
+    },
+    {
+      "author": "Kullatan Kin",
+      "commons_sha1": "5b366e84b9430ff32461f3527b7f93a00b538335",
+      "description": "open green fields with scattered trees and distant houses beneath a hazy blue sky",
+      "key": "meadow",
+      "license": "CC0-1.0",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "163903315": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/163903315",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Emerald_Meadow_Views.jpg",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Kullatan_Kin&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:Kullatan Kin (page does not exist)\">Kullatan Kin</a>"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "Canals|CC-Zero|Meadows|Self-published work|Unidentified locations"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2025-04-21 04:55:14"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "2024-10-26 17:46:19"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "Nature’s chill zone: one meadow, one canal"
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "cc0"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "CC0"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Emerald Meadow Views"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Zero, Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "5b366e84b9430ff32461f3527b7f93a00b538335",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Emerald_Meadow_Views.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 163903315,
+              "revisions": [
+                {
+                  "parentid": 1096260368,
+                  "revid": 1189062840
+                }
+              ],
+              "title": "File:Emerald Meadow Views.jpg"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/meadow.commons.json",
+      "license_snapshot_sha256": "314f5cf934466911a7c87fb674cd4d1e9f199e6e97b106ea352c6069c74665ef",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3AEmerald+Meadow+Views.jpg",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Emerald_Meadow_Views.jpg",
+      "retrieved_date": "2026-11-26",
+      "sha256": "52dac1b839dfdf3999de03013dc430518607bf0ef5e8a3dae0ae2a809aeb402a",
+      "source_file": "source/backgrounds/meadow.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Emerald_Meadow_Views.jpg",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3AEmerald+Meadow+Views.jpg&oldid=1189062840",
+      "title": "Emerald Meadow Views.jpg"
+    },
+    {
+      "author": "Gary Houston",
+      "commons_sha1": "17c0d2ebc88db1d1023648b362041c707cfa82a8",
+      "description": "a rocky coast with textured orange-gray granite and blue sea water",
+      "key": "coast",
+      "license": "CC0-1.0",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "81644180": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/81644180",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Coast_at_Bicheno_Tasmania_20190725-023.jpg",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "<a href=\"//commons.wikimedia.org/wiki/User:Ghouston\" title=\"User:Ghouston\">Gary Houston</a>"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "CC-Zero|Bicheno|Self-published work|Coasts of Tasmania|Files with coordinates missing SDC location of creation|July 2019 in Tasmania|Rocks in Tasmania"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2019-08-27 00:47:11"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "25 July 2019, 11:02 +10:00"
+                    },
+                    "GPSLatitude": {
+                      "source": "commons-desc-page",
+                      "value": "-41.879672"
+                    },
+                    "GPSLongitude": {
+                      "source": "commons-desc-page",
+                      "value": "148.308270"
+                    },
+                    "GPSMapDatum": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "WGS-84"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "Rocky coast at Bicheno, Tasmania."
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "cc0"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "CC0"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Coast at Bicheno Tasmania 20190725-023"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Zero, Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "17c0d2ebc88db1d1023648b362041c707cfa82a8",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Coast_at_Bicheno_Tasmania_20190725-023.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 81644180,
+              "revisions": [
+                {
+                  "parentid": 679043621,
+                  "revid": 862691357
+                }
+              ],
+              "title": "File:Coast at Bicheno Tasmania 20190725-023.jpg"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/coast.commons.json",
+      "license_snapshot_sha256": "3c959d2c72f54c9176119a6e15c444b323d1201d41d8b67f3e31f98af756b02a",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3ACoast+at+Bicheno+Tasmania+20190725-023.jpg",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/3/39/Coast_at_Bicheno_Tasmania_20190725-023.jpg",
+      "retrieved_date": "2026-11-26",
+      "sha256": "3c56368f3515da439873dfdfcf5753c3e732601a304e79b42d1251b97ac29da2",
+      "source_file": "source/backgrounds/coast.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Coast_at_Bicheno_Tasmania_20190725-023.jpg",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3ACoast+at+Bicheno+Tasmania+20190725-023.jpg&oldid=862691357",
+      "title": "Coast at Bicheno Tasmania 20190725-023.jpg"
+    },
+    {
+      "author": "Ron Clausen",
+      "commons_sha1": "b71ac1d95f25234e29e3e81d441e60e81077f255",
+      "description": "a rocky Arizona desert with green cacti, dry shrubs and pale blue sky",
+      "key": "desert",
+      "license": "CC0-1.0",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "58181291": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/58181291",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Arizona_desert_1995.jpg",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "<a href=\"//commons.wikimedia.org/wiki/User:Ron_Clausen\" title=\"User:Ron Clausen\">Ron Clausen</a>"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "CC-Zero|Images with annotations|Self-published work|Unidentified Opuntia|April 1995 in Arizona|Landscapes of Saguaro National Park|Cactaceae in Arizona"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2017-04-20 10:23:38"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "1995-04"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "Cacti near Saguaro National Park in Arizona"
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "cc0"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "CC0"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Arizona desert 1995"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Zero, Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "b71ac1d95f25234e29e3e81d441e60e81077f255",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/5/51/Arizona_desert_1995.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 58181291,
+              "revisions": [
+                {
+                  "parentid": 746730479,
+                  "revid": 801435146
+                }
+              ],
+              "title": "File:Arizona desert 1995.jpg"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/desert.commons.json",
+      "license_snapshot_sha256": "6434f86927635cd8e80397ae4db682d40f10c15d309e2b2605bb1f8597e8e3c9",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3AArizona+desert+1995.jpg",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/5/51/Arizona_desert_1995.jpg",
+      "retrieved_date": "2026-11-26",
+      "sha256": "ddd3ccdba66754296bd489103dbccb0eca8d636361559eb9ceaf25786b1d553f",
+      "source_file": "source/backgrounds/desert.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Arizona_desert_1995.jpg",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3AArizona+desert+1995.jpg&oldid=801435146",
+      "title": "Arizona desert 1995.jpg"
+    },
+    {
+      "author": "Dinkum",
+      "commons_sha1": "669c107b874297279e4cce4e49052da05ab137e9",
+      "description": "ancient white stone columns among yellow wildflowers beneath a clear blue sky",
+      "key": "ruins",
+      "license": "CC0-1.0",
+      "license_snapshot": {
+        "batchcomplete": "",
+        "query": {
+          "pages": {
+            "13297248": {
+              "imageinfo": [
+                {
+                  "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/13297248",
+                  "descriptionurl": "https://commons.wikimedia.org/wiki/File:Ruins_in_Delos.JPG",
+                  "extmetadata": {
+                    "Artist": {
+                      "source": "commons-desc-page",
+                      "value": "Dinkum"
+                    },
+                    "Assessments": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": ""
+                    },
+                    "AttributionRequired": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "false"
+                    },
+                    "Categories": {
+                      "hidden": "",
+                      "source": "commons-categories",
+                      "value": "CC-Zero|Establishment of the Poseidoniasts (Delos)|Self-published work|Greece photographs taken on 2006-05-21|2006 in Delos|Flora of Delos"
+                    },
+                    "CommonsMetadataExtension": {
+                      "hidden": "",
+                      "source": "extension",
+                      "value": 1.2
+                    },
+                    "Copyrighted": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "True"
+                    },
+                    "Credit": {
+                      "source": "commons-desc-page",
+                      "value": "<span class=\"int-own-work\" lang=\"en\">Own work</span>"
+                    },
+                    "DateTime": {
+                      "hidden": "",
+                      "source": "mediawiki-metadata",
+                      "value": "2011-02-14 06:59:22"
+                    },
+                    "DateTimeOriginal": {
+                      "source": "commons-desc-page",
+                      "value": "2006"
+                    },
+                    "ImageDescription": {
+                      "source": "commons-desc-page",
+                      "value": "Ruins in Delos Greece"
+                    },
+                    "License": {
+                      "hidden": "",
+                      "source": "commons-templates",
+                      "value": "cc0"
+                    },
+                    "LicenseShortName": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": "CC0"
+                    },
+                    "LicenseUrl": {
+                      "source": "commons-desc-page",
+                      "value": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+                    },
+                    "ObjectName": {
+                      "source": "mediawiki-metadata",
+                      "value": "Ruins in Delos"
+                    },
+                    "Restrictions": {
+                      "hidden": "",
+                      "source": "commons-desc-page",
+                      "value": ""
+                    },
+                    "UsageTerms": {
+                      "source": "commons-desc-page",
+                      "value": "Creative Commons Zero, Public Domain Dedication"
+                    }
+                  },
+                  "sha1": "669c107b874297279e4cce4e49052da05ab137e9",
+                  "url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Ruins_in_Delos.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original"
+                }
+              ],
+              "imagerepository": "local",
+              "ns": 6,
+              "pageid": 13297248,
+              "revisions": [
+                {
+                  "parentid": 856097618,
+                  "revid": 965238530
+                }
+              ],
+              "title": "File:Ruins in Delos.JPG"
+            }
+          }
+        }
+      },
+      "license_snapshot_file": "source/backgrounds/ruins.commons.json",
+      "license_snapshot_sha256": "a313c6ca9c80fa6b2f2439e5c36bc064b402e1444d7eb944e2c97a0faf7b1a71",
+      "license_snapshot_url": "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Crevisions&iiprop=url%7Csha1%7Cextmetadata&rvprop=ids&titles=File%3ARuins+in+Delos.JPG",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "original_url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Ruins_in_Delos.JPG",
+      "retrieved_date": "2026-11-26",
+      "sha256": "1bbcfa64facde419682938fd03c5deab2060b87b5f0bc7a9861a5687191612cc",
+      "source_file": "source/backgrounds/ruins.jpg",
+      "source_page": "https://commons.wikimedia.org/wiki/File:Ruins_in_Delos.JPG",
+      "source_page_revision": "https://commons.wikimedia.org/w/index.php?title=File%3ARuins+in+Delos.JPG&oldid=965238530",
+      "title": "Ruins in Delos.JPG"
+    }
+  ],
+  "license_note": "Five photographs are released under CC0 by their uploaders. The lake photograph has an explicit author public-domain dedication. Pinned Commons metadata snapshots are retained in this recipe; licenses refer to image contents, not the Commons footer.",
+  "purpose": "Real photographic training backgrounds only; no source reference images at inference.",
+  "schema_version": 1
+}

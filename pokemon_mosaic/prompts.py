@@ -70,4 +70,15 @@ def validate_prompt_plan(plan, path):
         raise ValueError('Prompt plan must cover exactly the requested evolution path')
     if any(not isinstance(value,str) or not value.strip() for value in plan['species'].values()):
         raise ValueError('Every species prompt must be nonempty')
+    if 'tile_context' in plan:
+        from .contextual import validate_context
+        validate_context(plan, path)
     return deepcopy(plan)
+
+
+def resolve_tile_context(plan, species, seed, node_id, row, col, crop):
+    """Legacy exports do not need the optional contextual module installed."""
+    if not plan or 'tile_context' not in plan:
+        return {'prompt':plan['species'][species] if plan else None,'controls':{}}
+    from .contextual import resolve_tile_context as resolve
+    return resolve(plan,species,seed,node_id,row,col,crop)

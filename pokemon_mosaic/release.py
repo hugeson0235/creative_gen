@@ -51,6 +51,16 @@ BUNDLE_SOURCES = (
     'tests/test_browser_check.py','tests/test_release.py','tests/test_target_seeds.py',
     'tests/test_data_v2.py','tests/test_checkpoint_samples.py',
 )
+V3_BUNDLE_SOURCES = (
+    'pokemon_mosaic/contextual.py','pokemon_mosaic/data_v3.py',
+    'scripts/pilot_contextual.py','scripts/assess_contextual_panels.py',
+    'recipes/checkpoint-panel-v3.json','recipes/background-sources-v3.json',
+    'tests/test_contextual.py','tests/test_data_v3.py',
+    'tests/test_training_foreground.py','tests/test_release_lineage.py',
+    'docs/DATA-v3.md','docs/RESULTS-v3.md',
+    'docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md',
+    'docs/superpowers/plans/2026-11-26-pokemon-contextual-v3.md',
+)
 
 
 def canonical_sha256(value):
@@ -76,6 +86,86 @@ def _path(root, relative, *, exists=False):
     if exists and not path.is_file():
         raise FileNotFoundError(f'Missing release source: {relative}')
     return path
+
+
+def _lineage_loss(entry):
+    return (Path(entry['training_record']).parent/'loss.jsonl').as_posix()
+
+
+def _validate_lineage(root, data, selected, rank):
+    """Validate every actual warm-start edge, ending at the original training."""
+    lineage=data['lineage']
+    if not isinstance(lineage,list):
+        raise ValueError('Release lineage must be an ordered list of explicit ancestor sources')
+    selected_loss=_lineage_loss(data)
+    if selected_loss not in data.get('evidence_files',{}):
+        raise ValueError('Selected training loss.jsonl must be explicitly SHA-bound in evidence_files')
+    _path(root,selected_loss,exists=True)
+    records=[selected]
+    digests=[data['adapter_sha256']]
+    source_paths={data['adapter'],data['training_record']}
+    required={'adapter','adapter_sha256','training_record','training_record_sha256'}
+    for entry in lineage:
+        if not isinstance(entry,dict) or set(entry)!=required:
+            raise ValueError('Each lineage entry requires exactly adapter/record paths and SHA256 values')
+        for key in ('adapter','training_record'):
+            source=_path(root,entry[key],exists=True)
+            digest=entry[key+'_sha256']
+            if not isinstance(digest,str) or not re.fullmatch(r'[0-9a-f]{64}',digest) or file_sha256(source)!=digest:
+                raise ValueError(f'Lineage source hash mismatch: {key}')
+            if entry[key] in source_paths:
+                raise ValueError('Duplicate or cyclic lineage source path')
+            source_paths.add(entry[key])
+        if entry['adapter_sha256'] in digests:
+            raise ValueError('Duplicate or cyclic lineage adapter')
+        digests.append(entry['adapter_sha256'])
+        loss=_lineage_loss(entry)
+        if loss not in data.get('evidence_files',{}):
+            raise ValueError('Each lineage loss.jsonl must be explicitly SHA-bound in evidence_files')
+        # The general evidence validator has checked the actual loss bytes.
+        _path(root,loss,exists=True)
+        records.append(json.loads((root/entry['training_record']).read_text()))
+    identities=set()
+    for index,record in enumerate(records):
+        if not isinstance(record,dict):
+            raise ValueError('Lineage training record must be an object')
+        config=record.get('config',{})
+        steps=record.get('completed_steps')
+        cumulative=record.get('cumulative_steps',steps)
+        identity=record.get('identity')
+        if (record.get('status')!='complete' or record.get('model')!=MODEL_ID
+            or record.get('revision')!=MODEL_REVISION or not isinstance(config,dict)
+            or type(config.get('rank')) is not int or config['rank']!=rank
+            or type(steps) is not int or steps<=0 or type(config.get('steps')) is not int or config['steps']!=steps
+            or type(cumulative) is not int or cumulative<steps
+            or not isinstance(identity,str) or not re.fullmatch(r'[0-9a-f]{64}',identity)
+            or record.get('adapter_sha256')!=digests[index]):
+            raise ValueError('Lineage requires complete approved training identities, weights, rank and step counts')
+        if identity in identities:
+            raise ValueError('Duplicate or cyclic lineage training identity')
+        identities.add(identity)
+        initialization=record.get('initialization')
+        if index==len(records)-1:
+            if initialization is not None:
+                raise ValueError('Lineage is incomplete: oldest training still has an initialization')
+            if cumulative!=steps:
+                raise ValueError('Base lineage cumulative steps must equal its completed stage steps')
+            continue
+        parent=records[index+1]
+        if not isinstance(parent,dict) or not isinstance(initialization,dict):
+            raise ValueError('Lineage contains an extra ancestor or missing recorded initialization')
+        parent_steps=parent.get('completed_steps')
+        parent_cumulative=parent.get('cumulative_steps',parent_steps)
+        expected={'adapter_sha256':digests[index+1],'training_identity':parent.get('identity'),
+                  'model':MODEL_ID,'revision':MODEL_REVISION,'rank':rank,'completed_steps':parent_steps}
+        if any(initialization.get(key)!=value for key,value in expected.items()):
+            raise ValueError('Lineage initialization differs from actual parent identity/model/rank/completed steps')
+        # Early 4500-stage records omit cumulative_steps for their base-600
+        # initializer. Its completed count is the correct legacy fallback.
+        recorded_cumulative=initialization.get('cumulative_steps',initialization.get('completed_steps'))
+        if (type(parent_cumulative) is not int or type(recorded_cumulative) is not int
+            or recorded_cumulative!=parent_cumulative or cumulative!=steps+parent_cumulative):
+            raise ValueError('Lineage cumulative steps do not match the complete actual parent chain')
 
 
 @dataclass(frozen=True)
@@ -132,6 +222,8 @@ def load_release(path, *, root=PROJECT_ROOT):
             raise ValueError(f'Release {key} must be unique nonempty names')
     if set(data['methods']) - METHODS:
         raise ValueError('Unsupported release method')
+    if 'lineage' in data and any(key in data or key+'_sha256' in data for key in OPTIONAL_SOURCE_KEYS):
+        raise ValueError('Cannot mix generic lineage with legacy initial/ancestor source formats')
     ancestor_keys=('ancestor_adapter','ancestor_training_record')
     ancestor_declared=any(key in data or key+'_sha256' in data for key in ancestor_keys)
     if ancestor_declared:
@@ -164,9 +256,12 @@ def load_release(path, *, root=PROJECT_ROOT):
         raise ValueError(f'Invalid release config: {error}') from error
     catalog = json.loads((root/data['catalog']).read_text())
     training = json.loads((root/data['training_record']).read_text())
-    if training.get('status') != 'complete' or training.get('completed_steps', 0) <= 0:
+    if (not isinstance(training,dict) or training.get('status') != 'complete'
+        or type(training.get('completed_steps')) is not int or training['completed_steps'] <= 0):
         raise ValueError('Release training record is not complete')
-    if training.get('completed_steps') != training.get('config', {}).get('steps'):
+    if not isinstance(training.get('config'),dict):
+        raise ValueError('Release training configuration must be an object')
+    if training.get('completed_steps') != training['config'].get('steps'):
         raise ValueError('Release training steps do not match its completed configuration')
     rank=training.get('config',{}).get('rank')
     if training.get('model')!=MODEL_ID or training.get('revision')!=MODEL_REVISION:
@@ -177,7 +272,9 @@ def load_release(path, *, root=PROJECT_ROOT):
         if training.get(field) != data[key + '_sha256']:
             raise ValueError(f'Release training evidence does not match {key}')
     initialization=training.get('initialization')
-    if data.get('initial_training_record') or data.get('initial_adapter') or initialization is not None:
+    if 'lineage' in data:
+        _validate_lineage(root,data,training,rank)
+    elif data.get('initial_training_record') or data.get('initial_adapter') or initialization is not None:
         if not data.get('initial_training_record') or not data.get('initial_adapter') or not isinstance(initialization,dict):
             raise ValueError('Recorded initialization requires both actual parent sources')
         initial=json.loads((root/data['initial_training_record']).read_text())
@@ -421,6 +518,9 @@ def _prewarm_targets(release,species=None):
 def _sources(release):
     result={key:{'path':release.data[key],'sha256':release.data[key+'_sha256']} for key in _source_keys(release.data)}
     result['evidence_files']=release.data.get('evidence_files',{})
+    if 'lineage' in release.data:
+        result['lineage']=[{**entry,'loss':{'path':_lineage_loss(entry),
+            'sha256':release.data['evidence_files'][_lineage_loss(entry)]}} for entry in release.data['lineage']]
     return result
 
 
@@ -574,6 +674,8 @@ def bundle_release(release, *, output=None):
             raise ValueError(f'Browser served manifest differs from verified/staged recipe: {pair}')
         public_metadata.append(path)
     paths=set(BUNDLE_SOURCES)
+    if 'lineage' in release.data or any(plan.get('tile_context') for plan in release.data['prompts'].values()):
+        paths.update(V3_BUNDLE_SOURCES)
     if (release.root/'docs/RESULTS-v2.md').is_file():
         paths.add('docs/RESULTS-v2.md')
     paths.update(release.data[key] for key in _source_keys(release.data))
@@ -588,6 +690,8 @@ def bundle_release(release, *, output=None):
         if release.data.get(key):
             parent_loss=release.path(key).parent/'loss.jsonl'
             if parent_loss.is_file(): paths.add(parent_loss.relative_to(release.root).as_posix())
+    for entry in release.data.get('lineage',[]):
+        paths.update((entry['adapter'],entry['training_record'],_lineage_loss(entry)))
     for name,method in release.pairs():
         paths.update((release.run_path(name,method)/filename).relative_to(release.root).as_posix() for filename in ('manifest.json','run.json'))
     payloads={relative:_path(release.root,relative,exists=True).read_bytes() for relative in sorted(paths)}

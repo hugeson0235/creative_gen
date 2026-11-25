@@ -59,11 +59,15 @@ export class LatestRequest {
   isCurrent(token) { return token === this.value; }
 }
 
+const DETAIL_IMAGE_LIMIT = 64;
+const DETAIL_REQUEST_LIMIT = 8;
+
 /** Canvas renderer: previews establish the scene; native tile images supply zoom detail. */
 export class MosaicViewer {
   constructor(canvas, callbacks = {}) {
     this.canvas = canvas; this.context = canvas.getContext('2d'); this.callbacks = callbacks;
     this.requests = new LatestRequest(); this.pointers = new Map(); this.tileImages = new Map(); this.selected = null;
+    this.detailRequests = new Map(); this.detailFailures = new Set(); this.detailQueue = []; this.detailKeys = new Set();
     this.view = { scale: 1, x: 0, y: 0 }; this.overlay = true; this.ready = false;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement);
@@ -109,6 +113,8 @@ export class MosaicViewer {
   }
   clear() {
     this.requests.invalidate(); this.ready = false; this.node = null; this.image = null; this.selected = null;
+    for (const request of this.detailRequests.values()) request.controller.abort();
+    this.detailRequests.clear(); this.detailFailures.clear(); this.detailQueue = []; this.detailKeys.clear();
     this.tileImages.clear(); this.pointers.clear(); this.draw();
   }
   async open(node, manifestURL) {
@@ -121,11 +127,39 @@ export class MosaicViewer {
       this.image = image; this.ready = true; this.fit(); this.callbacks.onState?.('ready');
     } catch (error) { if (this.requests.isCurrent(token)) this.callbacks.onState?.('error', error); }
   }
-  loadImage(url) {
+  loadImage(url, { signal } = {}) {
     return new Promise((resolve, reject) => {
       const image = new Image(); image.decoding = 'async';
-      image.onload = () => resolve(image); image.onerror = () => reject(new Error('The generated image could not be loaded.')); image.src = url;
+      const cleanup = () => { image.onload = null; image.onerror = null; signal?.removeEventListener('abort', abort); };
+      const abort = () => { cleanup(); image.src = ''; reject(new Error('Image request cancelled.')); };
+      image.onload = () => { cleanup(); resolve(image); };
+      image.onerror = () => { cleanup(); reject(new Error('The generated image could not be loaded.')); };
+      if (signal?.aborted) { abort(); return; }
+      signal?.addEventListener('abort', abort, { once: true }); image.src = url;
     });
+  }
+  loadDetails() {
+    for (const { key, tile } of this.detailQueue) {
+      if (this.detailRequests.size >= DETAIL_REQUEST_LIMIT) break;
+      if (this.tileImages.has(key) || this.detailFailures.has(key) || this.detailRequests.has(key)) continue;
+      const request = { token: this.requests.value, controller: new AbortController() };
+      this.detailRequests.set(key, request);
+      const complete = image => {
+        // An aborted old node must not delete a new node's request for the same cell.
+        if (!this.requests.isCurrent(request.token) || this.detailRequests.get(key) !== request) return;
+        this.detailRequests.delete(key);
+        if (image) {
+          this.tileImages.delete(key); this.tileImages.set(key, { image });
+          while (this.tileImages.size > DETAIL_IMAGE_LIMIT) {
+            const evicted = [...this.tileImages.keys()].find(candidate => !this.detailKeys.has(candidate)) ?? this.tileImages.keys().next().value;
+            this.tileImages.delete(evicted);
+          }
+        } else { this.detailFailures.add(key); this.callbacks.onDetailError?.(); }
+        this.draw();
+      };
+      this.loadImage(new URL(tile.image, this.manifestURL).href, { signal: request.controller.signal })
+        .then(complete, () => complete(null));
+    }
   }
   fit() { if (!this.ready) return; this.view = fitViewport(this.width, this.height, this.node.width, this.node.height, this.width < 600 ? 16 : 40); this.fitted = true; this.draw(); }
   bound() { this.view = constrainViewport(this.view, this.width, this.height, this.node.width, this.node.height); }
@@ -163,7 +197,7 @@ export class MosaicViewer {
     ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(this.image, 0, 0, node.width, node.height);
     const tw = node.width / node.grid, th = node.height / node.grid;
-    const token = this.requests.value;
+    const details = [];
     for (const tile of node.tiles || []) {
       const tx = tile.col * tw, ty = tile.row * th;
       const visible = x + (tx + tw) * scale >= 0 && y + (ty + th) * scale >= 0 && x + tx * scale <= this.width && y + ty * scale <= this.height;
@@ -171,12 +205,10 @@ export class MosaicViewer {
       // Native tiles are fetched only when they can add detail beyond the preview.
       if (tile.image && scale * node.width > this.image.naturalWidth * 1.15) {
         const key = `${tile.row}:${tile.col}`, cached = this.tileImages.get(key);
-        if (cached?.image) ctx.drawImage(cached.image, tx, ty, tw, th);
-        else if (!cached) {
-          this.tileImages.set(key, { pending: true });
-          this.loadImage(new URL(tile.image, this.manifestURL).href).then(image => {
-            if (this.requests.isCurrent(token)) { this.tileImages.set(key, { image }); this.draw(); }
-          }).catch(() => { if (this.requests.isCurrent(token)) { this.tileImages.set(key, { error: true }); this.callbacks.onDetailError?.(); } });
+        details.push({ key, tile, distance: (x + (tx + tw / 2) * scale - this.width / 2) ** 2 + (y + (ty + th / 2) * scale - this.height / 2) ** 2 });
+        if (cached?.image) {
+          ctx.drawImage(cached.image, tx, ty, tw, th);
+          this.tileImages.delete(key); this.tileImages.set(key, cached);
         }
       }
       if (this.overlay && tile.child_id) {
@@ -187,6 +219,10 @@ export class MosaicViewer {
       }
       if (tile === this.selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 / scale; ctx.strokeRect(tx + 1.5 / scale, ty + 1.5 / scale, tw - 3 / scale, th - 3 / scale); }
     }
-    ctx.restore(); this.callbacks.onZoom?.(scale);
+    // Rebuild the queue on each pan. A viewport larger than the cache uses its
+    // nearest cells, retaining the preview outside that budget without churn.
+    this.detailQueue = details.sort((a, b) => a.distance - b.distance).slice(0, DETAIL_IMAGE_LIMIT);
+    this.detailKeys = new Set(this.detailQueue.map(detail => detail.key));
+    ctx.restore(); this.loadDetails(); this.callbacks.onZoom?.(scale);
   }
 }

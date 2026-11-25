@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+  "samples": [
+    {
+      "id": "bulbasaur",
+      "species": "bulbasaur",
+      "seed": 3031,
+      "prompt": "Full body bulbasaur, Pokemon, a small turquoise quadruped with dark patches and a green plant bulb on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "ivysaur",
+      "species": "ivysaur",
+      "seed": 3031,
+      "prompt": "Full body ivysaur, Pokemon, a blue-green quadruped with a closed pink flower bud and broad leaves on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "venusaur",
+      "species": "venusaur",
+      "seed": 3031,
+      "prompt": "Full body venusaur, Pokemon, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "charmander",
+      "species": "charmander",
+      "seed": 3031,
+      "prompt": "Full body charmander, Pokemon, a small orange lizard with a rounded head, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration"
+    },
+    {
+      "id": "charmeleon",
+      "species": "charmeleon",
+      "seed": 3031,
+      "prompt": "Full body charmeleon, Pokemon, a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration"
+    },
+    {
+      "id": "charizard",
+      "species": "charizard",
+      "seed": 3031,
+      "prompt": "Full body charizard, Pokemon, an orange dragon with two large green-webbed wings, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration"
+    },
+    {
+      "id": "squirtle",
+      "species": "squirtle",
+      "seed": 3031,
+      "prompt": "Full body squirtle, Pokemon, a small blue turtle with a brown shell, cream belly and curled tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    },
+    {
+      "id": "wartortle",
+      "species": "wartortle",
+      "seed": 3031,
+      "prompt": "Full body wartortle, Pokemon, a blue turtle with a brown shell, feathery ears and a fluffy white tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    },
+    {
+      "id": "blastoise",
+      "species": "blastoise",
+      "seed": 3031,
+      "prompt": "Full body blastoise, Pokemon, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    },
+    {
+      "id": "abra",
+      "species": "abra",
+      "seed": 3031,
+      "prompt": "Full body abra, Pokemon, a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "kadabra",
+      "species": "kadabra",
+      "seed": 3031,
+      "prompt": "Full body kadabra, Pokemon, a yellow creature with a long mustache, forehead star, brown torso and one silver spoon, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "alakazam",
+      "species": "alakazam",
+      "seed": 3031,
+      "prompt": "Full body alakazam, Pokemon, a yellow creature with a long mustache, brown torso and two silver spoons, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "gastly",
+      "species": "gastly",
+      "seed": 3031,
+      "prompt": "Full body gastly, Pokemon, a floating black round head with large eyes and fangs surrounded by purple gas, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "haunter",
+      "species": "haunter",
+      "seed": 3031,
+      "prompt": "Full body haunter, Pokemon, a floating purple ghost with a triangular head and two detached clawed hands, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "gengar",
+      "species": "gengar",
+      "seed": 3031,
+      "prompt": "Full body gengar, Pokemon, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+    },
+    {
+      "id": "dratini",
+      "species": "dratini",
+      "seed": 3031,
+      "prompt": "Full body dratini, Pokemon, a small blue serpentine dragon with a white belly and white ear fins, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "dragonair",
+      "species": "dragonair",
+      "seed": 3031,
+      "prompt": "Full body dragonair, Pokemon, a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "dragonite",
+      "species": "dragonite",
+      "seed": 3031,
+      "prompt": "Full body dragonite, Pokemon, a stout orange dragon with legs, antennae, a cream belly and two small green wings, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "caterpie",
+      "species": "caterpie",
+      "seed": 3031,
+      "prompt": "Full body caterpie, Pokemon, a green caterpillar with a red antenna, yellow rings and large eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "metapod",
+      "species": "metapod",
+      "seed": 3031,
+      "prompt": "Full body metapod, Pokemon, a green angular crescent-shaped cocoon with two eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "butterfree",
+      "species": "butterfree",
+      "seed": 3031,
+      "prompt": "Full body butterfree, Pokemon, a purple butterfly with large black-veined white wings and red eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "weedle",
+      "species": "weedle",
+      "seed": 3031,
+      "prompt": "Full body weedle, Pokemon, a tan segmented caterpillar with a pink nose and white head horn, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "kakuna",
+      "species": "kakuna",
+      "seed": 3031,
+      "prompt": "Full body kakuna, Pokemon, a yellow pointed cocoon with dark triangular eyes, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "beedrill",
+      "species": "beedrill",
+      "seed": 3031,
+      "prompt": "Full body beedrill, Pokemon, a yellow and black striped bee with white wings and two long silver arm stingers, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "pidgey",
+      "species": "pidgey",
+      "seed": 3031,
+      "prompt": "Full body pidgey, Pokemon, a small brown bird with a cream chest and dark eye markings, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "pidgeotto",
+      "species": "pidgeotto",
+      "seed": 3031,
+      "prompt": "Full body pidgeotto, Pokemon, a brown bird with a cream chest, red crest and red tail feathers, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "pidgeot",
+      "species": "pidgeot",
+      "seed": 3031,
+      "prompt": "Full body pidgeot, Pokemon, a large brown bird with a cream chest and long flowing red and yellow crest, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+    },
+    {
+      "id": "oddish",
+      "species": "oddish",
+      "seed": 3031,
+      "prompt": "Full body oddish, Pokemon, a round blue plant creature with red eyes, feet and five green leaves on its head, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "gloom",
+      "species": "gloom",
+      "seed": 3031,
+      "prompt": "Full body gloom, Pokemon, a blue plant creature with drooping eyes, a red spotted flower bud and dripping drool, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "vileplume",
+      "species": "vileplume",
+      "seed": 3031,
+      "prompt": "Full body vileplume, Pokemon, a blue plant creature under a huge red flower with five white-spotted petals, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "bellsprout",
+      "species": "bellsprout",
+      "seed": 3031,
+      "prompt": "Full body bellsprout, Pokemon, a thin yellow bell-shaped flower with a pink mouth, green leaf arms and brown stem legs, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "weepinbell",
+      "species": "weepinbell",
+      "seed": 3031,
+      "prompt": "Full body weepinbell, Pokemon, a yellow bell-shaped plant with a wide pink mouth, green leaf arms and a brown stem hook, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "victreebel",
+      "species": "victreebel",
+      "seed": 3031,
+      "prompt": "Full body victreebel, Pokemon, a yellow pitcher plant with a wide pink mouth, sharp teeth, green leaves and a long vine, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+    },
+    {
+      "id": "poliwag",
+      "species": "poliwag",
+      "seed": 3031,
+      "prompt": "Full body poliwag, Pokemon, a small blue round tadpole with a white belly bearing a black spiral and a translucent tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    },
+    {
+      "id": "poliwhirl",
+      "species": "poliwhirl",
+      "seed": 3031,
+      "prompt": "Full body poliwhirl, Pokemon, a blue round frog with a white spiral belly, large eyes and white glove hands, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    },
+    {
+      "id": "poliwrath",
+      "species": "poliwrath",
+      "seed": 3031,
+      "prompt": "Full body poliwrath, Pokemon, a muscular blue frog with a white spiral belly, narrowed eyes and white fists, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+    }
+  ]
+}

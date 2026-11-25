@@ -74,17 +74,17 @@ test('manifest validation rejects mismatched labels and broken recursive links',
 
 // A controlled image loader exercises the real renderer's asynchronous state,
 // without a browser, network request, or fabricated gallery asset.
-async function rendererHarness() {
+async function rendererHarness({ width = 1000, height = 800 } = {}) {
   const { MosaicViewer } = await import('../dist/viewer.js');
   const originals = { window: globalThis.window, Image: globalThis.Image, ResizeObserver: globalThis.ResizeObserver };
-  const loads = [], painted = [], states = [];
+  const loads = [], painted = [], states = [], detailErrors = [];
   globalThis.window = { devicePixelRatio: 1 };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.Image = class { constructor() { this.naturalWidth = 2000; loads.push(this); } };
   const context = new Proxy({}, { get: (_target, name) => name === 'drawImage' ? image => painted.push(image.src) : () => {} });
-  const canvas = { getContext: () => context, addEventListener() {}, parentElement: { getBoundingClientRect: () => ({ width: 1000, height: 800 }) } };
-  const viewer = new MosaicViewer(canvas, { onState: state => states.push(state) });
-  return { viewer, loads, painted, states, restore() { for (const [name, value] of Object.entries(originals)) { if (value === undefined) delete globalThis[name]; else globalThis[name] = value; } } };
+  const canvas = { getContext: () => context, addEventListener() {}, parentElement: { getBoundingClientRect: () => ({ width, height }) } };
+  const viewer = new MosaicViewer(canvas, { onState: state => states.push(state), onDetailError: () => detailErrors.push('error') });
+  return { viewer, loads, painted, states, detailErrors, restore() { viewer.clear(); for (const [name, value] of Object.entries(originals)) { if (value === undefined) delete globalThis[name]; else globalThis[name] = value; } } };
 }
 test('renderer does not paint an old species whose preview loads last', async () => {
   const h = await rendererHarness();
@@ -110,5 +110,134 @@ test('renderer suppresses stale errors but reports a missing current image', asy
     assert.equal(h.states.at(-1), 'error');
     assert.equal(h.viewer.ready, false);
     assert.deepEqual(h.painted, []);
+  } finally { h.restore(); }
+});
+
+function largeNode(label) {
+  return { id: label, parent_id: null, width: 8192, height: 8192, grid: 16, preview: `${label}/preview.webp`,
+    tiles: Array.from({ length: 256 }, (_, index) => ({ row: Math.floor(index / 16), col: index % 16,
+      image: `${label}/tiles/${Math.floor(index / 16)}_${index % 16}.webp` })) };
+}
+async function openLarge(h, label) {
+  const pending = h.viewer.open(largeNode(label), 'https://example.test/manifest.json');
+  h.loads.at(-1).naturalWidth = 2048; h.loads.at(-1).onload(); await pending;
+}
+const flushImages = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
+function showCell(viewer, index) {
+  viewer.view = { scale: 1, x: -(index % 16) * 512 - 0.5, y: -Math.floor(index / 16) * 512 - 0.5 };
+  viewer.draw();
+}
+
+test('large-grid detail loads are bounded and newly visible cells precede old queued cells', async () => {
+  const h = await rendererHarness();
+  try {
+    await openLarge(h, 'root');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    assert.equal(h.loads.length - 1, 8, 'a visible area larger than eight cells must queue the rest');
+    const firstRequests = h.loads.slice(1);
+    h.viewer.view = { scale: 0.5, x: -3000.5, y: -3000.5 }; h.viewer.draw();
+    assert.equal(h.loads.length - 1, 8, 'panning cannot exceed the active request limit');
+    firstRequests[0].onload(); await flushImages();
+    assert.equal(h.loads.length - 1, 9, 'one completed request makes one slot available');
+    assert.match(h.loads.at(-1).src, /\/tiles\/1[1-5]_1[1-5]\.webp$/, 'the next request belongs to the newly visible corner');
+    for (const image of firstRequests.slice(1)) image.onload();
+    await flushImages();
+    assert.equal(h.loads.length - 1, 16, 'each completion replaces only its own request slot');
+  } finally { h.restore(); }
+});
+
+test('panning beyond detail capacity evicts images and returning refetches their native pixels', async () => {
+  const h = await rendererHarness({ width: 500, height: 500 });
+  try {
+    await openLarge(h, 'root');
+    for (let index = 0; index < 70; index++) {
+      const before = h.loads.length;
+      showCell(h.viewer, index);
+      assert.equal(h.loads.length, before + 1);
+      h.loads.at(-1).naturalWidth = 512; h.loads.at(-1).onload(); await flushImages();
+      assert.ok([...h.viewer.tileImages.values()].filter(entry => entry.image).length <= 64);
+    }
+    const before = h.loads.length;
+    showCell(h.viewer, 0);
+    assert.equal(h.loads.length, before + 1, 'evicted cells must load again when revisited');
+    assert.match(h.loads.at(-1).src, /\/tiles\/0_0\.webp$/);
+    const revisitedURL = h.loads.at(-1).src;
+    h.loads.at(-1).naturalWidth = 512; h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.painted.at(-1), revisitedURL, 'the native image replaces its preview after refetch');
+  } finally { h.restore(); }
+});
+
+test('stale detail completions cannot paint, report errors or release slots in the new node', async () => {
+  const h = await rendererHarness();
+  try {
+    await openLarge(h, 'old');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    const staleHandlers = h.loads.slice(1).map(image => ({ resolve: image.onload, reject: image.onerror }));
+    await openLarge(h, 'new');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    const before = h.loads.length;
+    const currentFirst = h.loads.at(-1);
+    h.painted.length = 0;
+    staleHandlers[0].resolve(); staleHandlers[1].reject(); await flushImages();
+    assert.equal(h.loads.length, before, 'old completions must not make space in the new queue');
+    assert.deepEqual(h.detailErrors, []);
+    assert.ok(h.painted.every(url => !url.includes('/old/')));
+    currentFirst.onload(); await flushImages();
+    assert.equal(h.loads.length, before + 1, 'a current completion still makes exactly one slot available');
+    assert.ok(h.painted.every(url => !url.includes('/old/')));
+  } finally { h.restore(); }
+});
+
+test('detail results settled just before navigation cannot commit in its next microtask', async () => {
+  const h = await rendererHarness();
+  try {
+    await openLarge(h, 'old');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    const oldRequests = h.loads.slice(1);
+    h.painted.length = 0;
+    oldRequests[0].onload(); oldRequests[1].onerror();
+    await openLarge(h, 'new');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    await flushImages();
+    assert.equal(h.viewer.detailRequests.size, 8);
+    assert.equal(h.viewer.tileImages.size, 0);
+    assert.deepEqual(h.detailErrors, []);
+    assert.ok(h.painted.every(url => !url.includes('/old/')));
+  } finally { h.restore(); }
+});
+
+test('a current failed detail falls back to the preview and frees its request slot once', async () => {
+  const h = await rendererHarness();
+  try {
+    await openLarge(h, 'root');
+    h.viewer.view = { scale: 0.5, x: -0.5, y: -0.5 }; h.viewer.draw();
+    const failed = h.loads[1], failedURL = failed.src, before = h.loads.length;
+    failed.onerror(); await flushImages();
+    assert.deepEqual(h.detailErrors, ['error']);
+    assert.equal(h.loads.length, before + 1);
+    assert.equal(h.viewer.detailRequests.size, 8);
+    assert.equal(h.viewer.ready, true);
+    h.viewer.draw(); await flushImages();
+    assert.equal(h.loads.filter(image => image.src === failedURL).length, 1, 'draws must not retry a failed tile in a loop');
+    assert.ok(h.painted.every(url => url !== failedURL));
+  } finally { h.restore(); }
+});
+
+test('a viewport showing more cells than cache capacity settles without repeatedly fetching evicted visible cells', async () => {
+  const h = await rendererHarness({ width: 4096, height: 4096 });
+  try {
+    await openLarge(h, 'root');
+    const completed = new Set();
+    for (let round = 0; round < 20; round++) {
+      for (const image of h.loads.slice(1)) {
+        if (!completed.has(image)) { completed.add(image); image.onload(); }
+      }
+      await flushImages();
+    }
+    assert.equal(h.loads.length - 1, 64, 'the nearest visible detail region must fit the decoded image budget');
+    assert.equal([...h.viewer.tileImages.values()].filter(entry => entry.image).length, 64);
+    const before = h.loads.length;
+    h.viewer.draw(); await flushImages();
+    assert.equal(h.loads.length, before, 'a stationary large viewport must not churn the cache');
   } finally { h.restore(); }
 });

@@ -66,6 +66,20 @@ def gaussian_pyramid_loss(image, target):
     return torch.stack(losses).mean()
 
 
+def protected_guidance_loss(image, target, protection=0):
+    """Attenuate central-subject gradients; original VAE only, no segmentation model."""
+    if protection == 0:
+        return gaussian_pyramid_loss(image, target)
+    if type(protection) not in (int,float) or not 0 <= protection <= 1:
+        raise ValueError('Invalid foreground protection')
+    y = torch.linspace(-1,1,image.shape[-2],device=image.device)
+    x = torch.linspace(-1,1,image.shape[-1],device=image.device)
+    center = torch.exp(-((y[:,None]/.65)**4 + (x[None,:]/.60)**4))
+    weight = 1 - protection * center[None,None]
+    attenuated = image * weight + image.detach() * (1-weight)
+    return gaussian_pyramid_loss(attenuated, target)
+
+
 class DiffusionBackend:
     """One GPU, one native tile at a time. Import Diffusers only for real runs."""
     def __init__(self, config, adapter: Path, device='cuda', *, negative_prompt=None):
@@ -124,7 +138,7 @@ class DiffusionBackend:
             )[0].chunk(2)
             return unconditioned + guidance * (conditioned-unconditioned)
 
-    def _guide(self, latent, prediction, timestep, target, config):
+    def _guide(self, latent, prediction, timestep, target, config, foreground_protection=0):
         # Stop-gradient score approximation bounds memory: gradients traverse x0
         # conversion and the original VAE, not the frozen UNet's activation graph.
         with torch.enable_grad():
@@ -133,7 +147,7 @@ class DiffusionBackend:
             clean = predicted_clean(variable, prediction.detach().float(), alpha,
                                     self.pipe.scheduler.config.prediction_type)
             image = self.pipe.vae.decode(clean/self.scale, return_dict=False)[0]
-            loss = gaussian_pyramid_loss(image, target)
+            loss = protected_guidance_loss(image, target, foreground_protection)
             gradient, = torch.autograd.grad(loss, variable)
             if not torch.isfinite(loss) or not torch.isfinite(gradient).all():
                 raise FloatingPointError('Nonfinite image guidance loss/gradient')
@@ -145,14 +159,14 @@ class DiffusionBackend:
             guided = variable.detach() - update.detach()
         return guided.to(self.dtype)
 
-    def _denoise(self, latent, timesteps, prompt, config, target=None):
+    def _denoise(self, latent, timesteps, prompt, config, target=None, foreground_protection=0):
         condition = self._condition(prompt)
         self.timesteps = [int(t) for t in timesteps]
         for index, timestep in enumerate(timesteps):
             prediction = self._predict(latent, timestep, condition, config.guidance)
             if (target is not None and config.method == 'guided' and
                     config.guidance_weight > 0 and index < config.guidance_steps):
-                latent = self._guide(latent, prediction, timestep, target, config)
+                latent = self._guide(latent, prediction, timestep, target, config, foreground_protection)
                 prediction = self._predict(latent, timestep, condition, config.guidance)
             with torch.no_grad():
                 latent = self.pipe.scheduler.step(prediction, timestep, latent, eta=0,
@@ -168,7 +182,7 @@ class DiffusionBackend:
         latent *= self.pipe.scheduler.init_noise_sigma
         return self._denoise(latent, self.pipe.scheduler.timesteps, prompt, self.config)
 
-    def sample_tile(self, anchor, prompt, seed, config, *, target_image=None):
+    def sample_tile(self, anchor, prompt, seed, config, *, target_image=None, foreground_protection=0):
         if config.method == 'guided' and target_image is None:
             raise ValueError('Guided sampling requires target_image from the actual generated node pixels')
         if target_image is not None and target_image.size != (config.tile_size, config.tile_size):
@@ -181,7 +195,7 @@ class DiffusionBackend:
         target = None
         if config.method == 'guided' and config.guidance_weight > 0:
             target = guidance_target_tensor(target_image, self.device)
-        return self._denoise(latent, times, prompt, config, target)
+        return self._denoise(latent, times, prompt, config, target, foreground_protection)
 
     def decode(self, latent):
         from PIL import Image
