@@ -75,6 +75,10 @@ def validate_run_identity(directory, species, method, catalog, adapter, config, 
              'Manifest method/run-hash recipe identity mismatch')
     _require(manifest.get('root_id') == 'root' and manifest.get('schema_version') == 1,
              'Manifest root/schema identity mismatch')
+    target_seed = prompt_plan.get('target_seed',stable_seed(config.seed,species,'target')) if prompt_plan else stable_seed(config.seed,species,'target')
+    recorded_seed = manifest.get('target_recipe',{}).get('seed')
+    _require(type(recorded_seed) is int and recorded_seed == target_seed,
+             'Manifest target seed differs from the requested explicit/derived seed')
     return manifest, run
 
 

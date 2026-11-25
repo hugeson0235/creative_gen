@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw
@@ -47,7 +48,7 @@ def analyze(panels, recipe_path, output):
         for column,loaded in enumerate(images):canvas.paste(loaded[root].resize((cell,cell),Image.Resampling.LANCZOS),(label+column*cell,top+row*(cell+8)))
     canvas.save(output/'roots.jpg',quality=95)
     for directory,loaded in zip(map(Path,panels),images):
-        sheet=Image.new('RGB',(4*cell,3*(cell+24)),'white');d=ImageDraw.Draw(sheet)
+        sheet=Image.new('RGB',(4*cell,math.ceil(len(loaded)/4)*(cell+24)),'white');d=ImageDraw.Draw(sheet)
         for i,(name,image) in enumerate(loaded.items()):
             x,y=(i%4)*cell,(i//4)*(cell+24);d.text((x+6,y+4),name,fill='black');sheet.paste(image.resize((cell,cell),Image.Resampling.LANCZOS),(x,y+24))
         sheet.save(output/f'{directory.name}-all.jpg',quality=95)

@@ -1,0 +1,155 @@
+{
+  "samples": [
+    {
+      "id": "charizard-0",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 6127316484105323603
+    },
+    {
+      "id": "charizard-1",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 6623492948171882753
+    },
+    {
+      "id": "charizard-2",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 7723686259428223864
+    },
+    {
+      "id": "charizard-3",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 3277937771201019435
+    },
+    {
+      "id": "charizard-4",
+      "prompt": "A full body illustration of charizard, a Pokemon character, an orange dragon with two large green-webbed wings, cream belly and flaming tail, centered on a plain solid pale warm gray background",
+      "seed": 8701913412648411605
+    },
+    {
+      "id": "venusaur-0",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 4492611294833433251
+    },
+    {
+      "id": "venusaur-1",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 2860315829847650803
+    },
+    {
+      "id": "venusaur-2",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 1680583230007746798
+    },
+    {
+      "id": "venusaur-3",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 3606575349700713551
+    },
+    {
+      "id": "venusaur-4",
+      "prompt": "A full body illustration of venusaur, a Pokemon character, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, centered on a plain solid warm ivory background",
+      "seed": 4101780708885823367
+    },
+    {
+      "id": "blastoise-0",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 492481470978742740
+    },
+    {
+      "id": "blastoise-1",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 621837522462664374
+    },
+    {
+      "id": "blastoise-2",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 7258490185915535997
+    },
+    {
+      "id": "blastoise-3",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 2475511460376547054
+    },
+    {
+      "id": "blastoise-4",
+      "prompt": "A full body illustration of blastoise, a Pokemon character, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, centered on a plain solid warm ivory background",
+      "seed": 2089528971712734877
+    },
+    {
+      "id": "alakazam-0",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 3089129208543668668
+    },
+    {
+      "id": "alakazam-1",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 1168778411608195031
+    },
+    {
+      "id": "alakazam-2",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 1800317090321555044
+    },
+    {
+      "id": "alakazam-3",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 1573538885294203680
+    },
+    {
+      "id": "alakazam-4",
+      "prompt": "A full body illustration of alakazam, a Pokemon character, a yellow creature with a long mustache, brown torso and two silver spoons, centered on a plain solid pale lavender background",
+      "seed": 3358938854749686014
+    },
+    {
+      "id": "gengar-0",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 933580508187814486
+    },
+    {
+      "id": "gengar-1",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 793856509027367705
+    },
+    {
+      "id": "gengar-2",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 5293767532823702669
+    },
+    {
+      "id": "gengar-3",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 7421919563417560165
+    },
+    {
+      "id": "gengar-4",
+      "prompt": "A full body illustration of gengar, a Pokemon character, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, centered on a plain solid warm ivory background",
+      "seed": 6770020452453254051
+    },
+    {
+      "id": "dragonite-0",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 6491392231861662764
+    },
+    {
+      "id": "dragonite-1",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 2359201296251758111
+    },
+    {
+      "id": "dragonite-2",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 847014818786094418
+    },
+    {
+      "id": "dragonite-3",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 7046316413923683878
+    },
+    {
+      "id": "dragonite-4",
+      "prompt": "A full body illustration of dragonite, a Pokemon character, a stout orange dragon with legs, antennae, a cream belly and two small green wings, centered on a plain solid pale lavender background",
+      "seed": 7940182709296192399
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}

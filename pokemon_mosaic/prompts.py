@@ -64,6 +64,8 @@ def validate_prompt_plan(plan, path):
         raise ValueError('Prompt plan requires a named profile')
     if not isinstance(plan.get('negative_prompt'),str):
         raise ValueError('Prompt plan requires an explicit negative prompt')
+    if 'target_seed' in plan and (type(plan['target_seed']) is not int or not 0 <= plan['target_seed'] < 2**63):
+        raise ValueError('target_seed must be an integer in [0, 2**63)')
     if set(plan.get('species',{})) != set(path):
         raise ValueError('Prompt plan must cover exactly the requested evolution path')
     if any(not isinstance(value,str) or not value.strip() for value in plan['species'].values()):

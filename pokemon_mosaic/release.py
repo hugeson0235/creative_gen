@@ -48,7 +48,7 @@ BUNDLE_SOURCES = (
     'tests/test_training_config.py','tests/test_training_continuation.py',
     'tests/test_diffusion_math.py','tests/test_generation.py','tests/test_prompt_profiles.py',
     'tests/test_gallery.py','tests/test_gallery_integrity.py','tests/test_research_tools.py',
-    'tests/test_browser_check.py','tests/test_release.py',
+    'tests/test_browser_check.py','tests/test_release.py','tests/test_target_seeds.py',
     'tests/test_data_v2.py','tests/test_checkpoint_samples.py',
 )
 
@@ -378,7 +378,7 @@ def _prewarm_targets(release,species=None):
         if backend is None:
             backend = DiffusionBackend(config,release.path('adapter'),negative_prompt=plan['negative_prompt'])
         backend.negative_prompt = plan['negative_prompt']
-        _cached_target(backend,config,plan['species'][name],stable_seed(config.seed,name,'target'),
+        _cached_target(backend,config,plan['species'][name],plan.get('target_seed',stable_seed(config.seed,name,'target')),
             release.data['adapter_sha256'],release.path('output_root')/'.target-cache',negative_prompt=plan['negative_prompt'])
         print(f'TARGET CACHED {name}',flush=True)
 

@@ -1,0 +1,95 @@
+{
+  "samples": [
+    {
+      "id": "charizard",
+      "seed": 6127316484105323603,
+      "prompt": "A clean detailed illustration of charizard, a Pokemon character, full body, centered composition, plain pale warm gray background"
+    },
+    {
+      "id": "charmeleon",
+      "seed": 1802350821292183574,
+      "prompt": "A clean detailed illustration of charmeleon, a Pokemon character, full body, centered composition, plain pale warm gray background"
+    },
+    {
+      "id": "charmander",
+      "seed": 2045280144686607069,
+      "prompt": "A clean detailed illustration of charmander, a Pokemon character, full body, centered composition, plain pale warm gray background"
+    },
+    {
+      "id": "venusaur",
+      "seed": 4492611294833433251,
+      "prompt": "A clean detailed illustration of venusaur, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "ivysaur",
+      "seed": 658447799523726135,
+      "prompt": "A clean detailed illustration of ivysaur, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "bulbasaur",
+      "seed": 4747079632065817963,
+      "prompt": "A clean detailed illustration of bulbasaur, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "blastoise",
+      "seed": 492481470978742740,
+      "prompt": "A clean detailed illustration of blastoise, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "wartortle",
+      "seed": 6999054617187987700,
+      "prompt": "A clean detailed illustration of wartortle, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "squirtle",
+      "seed": 7637121205497230860,
+      "prompt": "A clean detailed illustration of squirtle, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "alakazam",
+      "seed": 3089129208543668668,
+      "prompt": "A clean detailed illustration of alakazam, a Pokemon character, full body, centered composition, plain pale lavender background"
+    },
+    {
+      "id": "kadabra",
+      "seed": 3590005121229704157,
+      "prompt": "A clean detailed illustration of kadabra, a Pokemon character, full body, centered composition, plain pale lavender background"
+    },
+    {
+      "id": "abra",
+      "seed": 8505689858226798112,
+      "prompt": "A clean detailed illustration of abra, a Pokemon character, full body, centered composition, plain pale lavender background"
+    },
+    {
+      "id": "gengar",
+      "seed": 933580508187814486,
+      "prompt": "A clean detailed illustration of gengar, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "haunter",
+      "seed": 1531643473563751482,
+      "prompt": "A clean detailed illustration of haunter, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "gastly",
+      "seed": 7584736902312945246,
+      "prompt": "A clean detailed illustration of gastly, a Pokemon character, full body, centered composition, plain warm ivory background"
+    },
+    {
+      "id": "dragonite",
+      "seed": 6491392231861662764,
+      "prompt": "A clean detailed illustration of dragonite, a Pokemon character, full body, centered composition, plain pale lavender background"
+    },
+    {
+      "id": "dragonair",
+      "seed": 2564333994065858267,
+      "prompt": "A clean detailed illustration of dragonair, a Pokemon character, full body, centered composition, plain pale lavender background"
+    },
+    {
+      "id": "dratini",
+      "seed": 6696718585140162946,
+      "prompt": "A clean detailed illustration of dratini, a Pokemon character, full body, centered composition, plain pale lavender background"
+    }
+  ],
+  "negative_prompt": "text, watermark, signature, cropped, malformed, blurry, landscape, scenery, wallpaper, crowded scene, patterned background, busy background, multiple characters"
+}
