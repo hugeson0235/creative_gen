@@ -48,6 +48,23 @@ def generate_fixture(release):
             prompt_plan=release.data['prompts'][species],release_sha256=release.sha256)
 
 
+def bundle_evidence_fixture(release,staged):
+    for relative in BUNDLE_SOURCES:
+        path=release.root/relative; path.parent.mkdir(parents=True,exist_ok=True)
+        if not path.exists(): path.write_text('source fixture\n')
+    qa=release.path('report_root')/'browser/report.json'; qa.parent.mkdir(parents=True)
+    record={'release_sha256':release.sha256,'page_errors':[],
+        'tested_pairs':[{'species':s,'method':m} for s,m in release.pairs()],
+        'served_catalog':{'sha256':file_sha256(release.path('site_output')/'catalog.json'),'release_sha256':release.sha256},
+        'served_manifests':{}}
+    for entry in staged['gallery']:
+        path=release.path('site_output')/entry['manifest']; manifest=json.loads(path.read_text())
+        record['served_manifests'][f'{entry["species"]}/{entry["method"]}']={
+            'sha256':file_sha256(path),'run_hash':manifest['run_hash'],'release_sha256':release.sha256}
+    qa.write_text(json.dumps(record))
+    return qa,record
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.temporary=tempfile.TemporaryDirectory(); self.root=Path(self.temporary.name)
@@ -135,19 +152,7 @@ class ReleaseTests(unittest.TestCase):
         figure_release(release,panel_size=128)
         staged=stage_release(release)
         self.assertEqual(staged['release_sha256'],release.sha256)
-        for relative in BUNDLE_SOURCES:
-            path=self.root/relative; path.parent.mkdir(parents=True,exist_ok=True)
-            if not path.exists(): path.write_text('source fixture\n')
-        qa=release.path('report_root')/'browser/report.json'; qa.parent.mkdir(parents=True)
-        qa_record={'release_sha256':release.sha256,'page_errors':[],
-            'tested_pairs':[{'species':s,'method':m} for s,m in release.pairs()],
-            'served_catalog':{'sha256':file_sha256(release.path('site_output')/'catalog.json'),'release_sha256':release.sha256},
-            'served_manifests':{}}
-        for entry in staged['gallery']:
-            path=release.path('site_output')/entry['manifest']; manifest=json.loads(path.read_text())
-            qa_record['served_manifests'][f'{entry["species"]}/{entry["method"]}']={
-                'sha256':file_sha256(path),'run_hash':manifest['run_hash'],'release_sha256':release.sha256}
-        qa.write_text(json.dumps(qa_record))
+        qa,qa_record=bundle_evidence_fixture(release,staged)
         for relative in ['data/v2/images/source.png','models/v2/checkpoint-00042/state.pt','.env','web/.openai/hosting.json']:
             path=self.root/relative; path.parent.mkdir(parents=True,exist_ok=True); path.write_bytes(b'excluded')
         output=self.root/'deliverables/gallery-v2-research.zip'
@@ -169,6 +174,28 @@ class ReleaseTests(unittest.TestCase):
         release=self.load(); command=generation_command(release,'charizard','guided')
         self.assertIn('--release-sha256',command); self.assertIn(release.sha256,command)
         self.assertIn('--prompt-plan',command); self.assertIn('--child-grid',command)
+    def test_extracted_bundle_can_regenerate_and_restage_its_active_gallery(self):
+        release=self.load(); generate_fixture(release); verify_release(release)
+        figure_release(release,panel_size=128); staged=stage_release(release)
+        bundle_evidence_fixture(release,staged)
+        output=self.root/'deliverables/gallery-v2-research.zip'
+        bundle_release(release,output=output)
+        extracted=self.root/'extracted'
+        with zipfile.ZipFile(output) as archive: archive.extractall(extracted)
+        restored=load_release(extracted/'recipes/gallery-v2.json',root=extracted)
+        # The archive deliberately excludes image/latent assets. Recreate them
+        # with the CPU backend, then exercise the production staging guard.
+        generate_fixture(restored)
+        result=stage_release(restored)
+        self.assertEqual(len(result['gallery']),len(restored.pairs()))
+        self.assertTrue((restored.path('site_output')/'.generated-gallery').is_file())
+    def test_bundle_rejects_an_unrecognized_staging_ownership_marker(self):
+        release=self.load(); generate_fixture(release); verify_release(release)
+        figure_release(release,panel_size=128); staged=stage_release(release)
+        bundle_evidence_fixture(release,staged)
+        (release.path('site_output')/'.generated-gallery').write_text('unrecognized directory owner\n')
+        with self.assertRaisesRegex(ValueError,'ownership marker'):
+            bundle_release(release)
 
 
 def fixture_again(root,path):
