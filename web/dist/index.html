@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17191d">
+  <meta name="description" content="Explore recursive Pokémon photomosaics. Zoom from an evolved Pokémon into the earlier evolutions that form its image, and compare two diffusion methods.">
+  <title>Pokédex · Recursive mosaics</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#artwork">Skip to mosaic</a>
+  <div class="app-shell">
+    <aside class="catalog" id="catalog-panel" aria-label="Pokémon catalog">
+      <div class="brand"><span class="ball" aria-hidden="true"></span><div><strong>POKÉDEX</strong><span>THE MOSAIC COLLECTION</span></div><button id="close-catalog" class="icon-button mobile-only" aria-label="Close catalog">×</button></div>
+      <div class="catalog-intro"><span class="eyebrow">A CLOSER LOOK</span><h1>Every evolution.<br>A new perspective.</h1><p>Explore Pokémon made of Pokémon.</p></div>
+      <div class="catalog-search"><label for="species-search">Find a Pokémon</label><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input id="species-search" type="search" placeholder="Name or Pokédex number" autocomplete="off" spellcheck="false"></div></div>
+      <div class="list-heading"><span id="catalog-count">Loading catalog</span><label class="available-filter"><input id="available-only" type="checkbox"> Generated</label></div>
+      <nav id="species-list" class="species-list" aria-label="Choose a Pokémon"><p class="list-message">Loading species…</p></nav>
+      <div class="catalog-footer"><span class="live-mark" aria-hidden="true"></span><span id="gallery-count">Offline diffusion · interactive archive</span></div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar"><div class="title-row"><button id="open-catalog" class="icon-button mobile-only" aria-label="Open catalog" aria-controls="catalog-panel" aria-expanded="false">☰</button><div><div class="eyebrow">RECURSIVE PHOTOMOSAICS</div><h2 id="species-title">The mosaic explorer</h2></div><span id="species-number" class="dex-number"></span></div><div class="method-control" role="group" aria-label="Generation method"><button type="button" data-method="bootstrap" aria-pressed="true">Bootstrapped</button><button type="button" data-method="guided" aria-pressed="false">Gradient guided</button></div></header>
+      <section class="context-strip" aria-label="Evolution context"><div id="evolution-path" class="evolution-path">Select a species to explore its evolution.</div><button type="button" id="about-toggle" aria-expanded="false" aria-controls="about-methods">About the methods</button></section>
+      <div id="about-methods" class="about-methods" hidden><p><strong>Two views of the same target.</strong> Bootstrapped diffusion starts each tile from the enlarged target latent. Gradient guidance adds a coarse structure and color constraint. Each image is generated offline with the project's trained adapter.</p><p>Evolved Pokémon contain their earlier evolution. Highlighted tiles open into another mosaic, anchored to that actual parent tile. The catalog includes species whose mosaics have not yet been generated.</p></div>
+      <section class="explorer" aria-label="Image explorer">
+        <div class="explorer-top"><nav id="breadcrumbs" aria-label="Mosaic depth"><span>Collection</span></nav><span id="depth-label" class="depth-label">ROOT VIEW</span></div>
+        <div class="artwork-stage" id="artwork-stage">
+          <canvas id="artwork" tabindex="0" role="application" aria-roledescription="zoomable mosaic" aria-label="Pokémon mosaic viewer" aria-describedby="canvas-help"></canvas>
+          <div id="viewer-state" class="viewer-state" role="status" aria-live="polite"><div class="state-symbol" aria-hidden="true"><span></span><span></span><span></span><span></span></div><span class="eyebrow" id="state-kicker">THE MOSAIC COLLECTION</span><h3 id="state-title">Loading the collection</h3><p id="state-description">Reading the local gallery catalog.</p><button id="retry-load" class="primary-button" hidden>Try again</button></div>
+          <div class="canvas-topline"><span id="node-summary"></span><label class="overlay-toggle"><input type="checkbox" id="show-overlay" checked><span>Expandable tiles</span></label></div>
+          <div class="canvas-bottomline"><span id="image-dimensions"></span><span id="detail-status" role="status"></span></div>
+        </div>
+        <div class="viewer-toolbar"><div class="zoom-controls" role="group" aria-label="Image zoom"><button id="zoom-out" class="icon-button" aria-label="Zoom out" disabled>−</button><output id="zoom-level" aria-label="Image scale">—</output><button id="zoom-in" class="icon-button" aria-label="Zoom in" disabled>+</button><span class="toolbar-divider"></span><button id="fit-view" disabled>Fit image</button></div><button id="parent-node" disabled>Back to parent</button><span id="canvas-help">Scroll to zoom · drag to explore</span><button id="keyboard-toggle" class="help-button" aria-expanded="false" aria-controls="keyboard-help" aria-label="Keyboard controls">?</button></div>
+        <div id="keyboard-help" class="keyboard-help" hidden>Focus the image: arrow keys pan, + / − zoom, Home fits, Enter opens the selected tile, and Backspace returns to its parent. Use the tile selector below to choose a tile with the keyboard. On touch screens, pinch to zoom and drag to pan.</div>
+      </section>
+      <section class="tile-inspector" aria-labelledby="tile-heading"><div class="inspector-copy"><span class="eyebrow">LOOK INSIDE</span><h3 id="tile-heading">A mosaic at every scale</h3><p id="tile-description">Select a tile to see what it contains. Highlighted tiles have another world inside.</p></div><div class="tile-actions"><label class="sr-only" for="tile-select">Select a tile</label><select id="tile-select" disabled><option value="">Select a tile</option></select><button id="enter-tile" class="primary-button" disabled>Enter tile</button></div></section>
+      <footer class="workspace-footer"><span>Generated with diffusion. Assembled for discovery.</span><span id="artifact-status">Only generated gallery assets are shown.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

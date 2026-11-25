@@ -1,0 +1,228 @@
+"""Generate resumable sparse evolution mosaics and a viewer-compatible manifest."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import tempfile
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+
+from .core import MosaicConfig, atomic_json, file_sha256, stable_seed
+from .diffusion import DiffusionBackend, tensor_sha256
+from .export import atomic_image, export_node
+
+
+def species_prompt(species):
+    return f'A clean detailed illustration of {species}, a Pokemon character, full body, centered composition, simple background'
+
+
+def select_expansions(grid, fraction, master_seed, node_id):
+    if fraction == 0:
+        return []
+    count = min(grid*grid, max(1, math.floor(grid*grid*fraction)))
+    coordinates = [(row, col) for row in range(grid) for col in range(grid)]
+    return sorted(coordinates, key=lambda rc: stable_seed(master_seed, node_id, 'expand', *rc))[:count]
+
+
+def _adapter_file(adapter):
+    adapter = Path(adapter)
+    if adapter.is_dir():
+        adapter = adapter/'pytorch_lora_weights.safetensors'
+    if not adapter.is_file():
+        raise FileNotFoundError(f'Trained adapter not found: {adapter}')
+    return adapter
+
+
+def _save_tensor(path, tensor):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=path.name, suffix='.tmp', dir=path.parent)
+    os.close(descriptor)
+    try:
+        torch.save(tensor.detach().cpu().contiguous(), temporary)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def _load_tensor(path, expected_hash=None):
+    tensor = torch.load(path, map_location='cpu', weights_only=True)
+    if not isinstance(tensor, torch.Tensor) or not torch.isfinite(tensor).all():
+        raise ValueError('Invalid latent checkpoint')
+    if expected_hash and tensor_sha256(tensor) != expected_hash:
+        raise ValueError('Latent checkpoint hash mismatch')
+    return tensor
+
+
+def _cached_target(backend, config, prompt, seed, adapter_hash, cache):
+    # Method, strength, tile grid and recursion deliberately excluded. Steps are
+    # included because they change generation of the target itself.
+    recipe = {'model': config.model, 'revision': config.revision, 'adapter_sha256': adapter_hash,
+              'prompt': prompt, 'seed': seed, 'size': config.tile_size, 'steps': config.steps,
+              'guidance': config.guidance, 'target_recipe_version': 1}
+    key = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
+    path, metadata = Path(cache)/f'{key}.pt', Path(cache)/f'{key}.json'
+    if metadata.is_file() and path.is_file():
+        try:
+            record = json.loads(metadata.read_text())
+            if record['recipe'] == recipe and file_sha256(path) == record['file_sha256']:
+                return _load_tensor(path, record['latent_sha256']), recipe
+        except (ValueError, KeyError, RuntimeError, OSError, EOFError):
+            pass
+    target = backend.sample_target(prompt, seed).detach().cpu()
+    _save_tensor(path, target)
+    atomic_json(metadata, {'recipe': recipe, 'latent_sha256': tensor_sha256(target),
+                           'file_sha256': file_sha256(path)})
+    return target, recipe
+
+
+def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash):
+    relative = f'nodes/{node_id}/tiles/{row}_{col}'
+    checkpoint = Path(output)/(relative+'.pt')
+    image_path = Path(output)/(relative+'.png')
+    sidecar = Path(output)/(relative+'.json')
+    identity = {'run_hash': run_hash, 'anchor_sha256': tensor_sha256(anchor),
+                'prompt': prompt, 'seed': seed}
+    if sidecar.is_file() and checkpoint.is_file() and image_path.is_file():
+        try:
+            record = json.loads(sidecar.read_text())
+            if (record['identity'] == identity and
+                    file_sha256(checkpoint) == record['checkpoint_sha256'] and
+                    file_sha256(image_path) == record['image_sha256']):
+                clean = _load_tensor(checkpoint, record['latent_sha256'])
+                return clean, record, True
+        except (ValueError, KeyError, RuntimeError, OSError, EOFError):
+            pass
+    clean = backend.sample_tile(anchor, prompt, seed, config).detach().cpu()
+    if not torch.isfinite(clean).all():
+        raise FloatingPointError('Backend returned a nonfinite tile')
+    image = backend.decode(clean)
+    if image.size != (config.tile_size, config.tile_size):
+        raise ValueError(f'Decoded tile is {image.size}; expected {config.tile_size} square')
+    _save_tensor(checkpoint, clean)
+    atomic_image(image_path, image)
+    record = {'row': row, 'col': col, 'image': relative+'.png', 'latent': relative+'.pt',
+              'seed': seed, 'child_id': None, 'latent_sha256': tensor_sha256(clean),
+              'checkpoint_sha256': file_sha256(checkpoint), 'image_sha256': file_sha256(image_path),
+              'identity': identity}
+    atomic_json(sidecar, record)
+    return clean, record, False
+
+
+def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
+                    target_cache=None, pyramids=True):
+    config.validate()
+    output = Path(output)
+    adapter = _adapter_file(adapter)
+    adapter_hash = file_sha256(adapter)
+    entries = {entry['name']: entry for entry in catalog['species']}
+    if species not in entries:
+        raise ValueError(f'Species absent from catalog: {species}')
+    # Resolve/validate ancestry before loading a model or consuming GPU time.
+    path, current = [], species
+    while current is not None:
+        if current in path or current not in entries:
+            raise ValueError('Catalog contains a missing or cyclic predecessor')
+        path.append(current)
+        current = entries[current].get('predecessor')
+    recipe = {'config': asdict(config), 'species': species, 'evolution_path': path,
+              'adapter_sha256': adapter_hash, 'generation_version': 1, 'pyramids': pyramids}
+    run_hash = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
+    state_path = output/'run.json'
+    if state_path.is_file() and json.loads(state_path.read_text()).get('run_hash') != run_hash:
+        raise ValueError('Output belongs to a different configuration/adapter; use a new directory')
+    atomic_json(state_path, {'run_hash': run_hash, **recipe})
+    backend = backend or DiffusionBackend(config, adapter)
+    started = time.monotonic()
+    root_seed = stable_seed(config.seed, species, 'target')
+    anchor, target_recipe = _cached_target(backend, config, species_prompt(species), root_seed,
+                                          adapter_hash, target_cache or output.parent/'.target-cache')
+    manifest = {'schema_version': 1, 'root_id': 'root', 'method': config.method, 'species': species,
+                'config': asdict(config), 'adapter_sha256': adapter_hash, 'run_hash': run_hash,
+                'evolution_path': path, 'target_recipe': target_recipe, 'metrics': {}, 'nodes': {}}
+    pending = [('root', species, None, None, anchor)]
+    created = 1
+    generated_tiles = resumed_tiles = 0
+    while pending:
+        node_id, node_species, parent_id, parent_tile, node_anchor = pending.pop(0)
+        tile_species = entries[node_species].get('predecessor')
+        node_directory = output/'nodes'/node_id
+        _save_tensor(node_directory/'anchor.pt', node_anchor)
+        target = backend.decode(node_anchor)
+        node = {'id': node_id, 'species': node_species, 'tile_species': tile_species,
+                'parent_id': parent_id, 'parent_tile': parent_tile,
+                'anchor_sha256': tensor_sha256(node_anchor), 'anchor': f'nodes/{node_id}/anchor.pt',
+                'grid': config.grid if tile_species else 1, 'tiles': [], 'selected_tiles': []}
+        if tile_species:
+            height, width = node_anchor.shape[-2:]
+            expanded = F.interpolate(node_anchor.float(), size=(height*config.grid, width*config.grid),
+                                     mode='bicubic', align_corners=False)
+            may_recurse = entries[tile_species].get('predecessor') is not None
+            selected = set(select_expansions(config.grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
+            for row in range(config.grid):
+                for col in range(config.grid):
+                    initial = expanded[:, :, row*height:(row+1)*height, col*width:(col+1)*width].contiguous()
+                    tile_seed = stable_seed(config.seed, node_id, 'tile', row, col)
+                    clean, tile, resumed = _tile(backend, initial, species_prompt(tile_species), tile_seed,
+                                                config, output, node_id, row, col, run_hash)
+                    resumed_tiles += int(resumed)
+                    generated_tiles += int(not resumed)
+                    if (row, col) in selected and created < config.max_nodes:
+                        child_id = f'{node_id}-{row}-{col}'
+                        tile['child_id'] = child_id
+                        node['selected_tiles'].append([row, col])
+                        pending.append((child_id, tile_species, node_id, [row, col], clean))
+                        created += 1
+                    node['tiles'].append(tile)
+        node.update(export_node(output, node_id, target, node['tiles'], node['grid'],
+                                config.tile_size, pyramids=pyramids))
+        manifest['nodes'][node_id] = node
+        atomic_json(output/'manifest.json', manifest)
+    metrics = backend.metrics() if hasattr(backend, 'metrics') else {}
+    metrics.update(elapsed_seconds=time.monotonic()-started, generated_tiles=generated_tiles,
+                   resumed_tiles=resumed_tiles, node_count=len(manifest['nodes']))
+    manifest['metrics'] = metrics
+    manifest['complete'] = True
+    atomic_json(output/'manifest.json', manifest)
+    return manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--species', required=True)
+    parser.add_argument('--method', choices=['bootstrap', 'guided'], default='bootstrap')
+    parser.add_argument('--adapter', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--catalog', type=Path, default=Path('data/catalog.json'))
+    parser.add_argument('--seed', type=int, default=42)
+    parser.add_argument('--grid', type=int, default=4)
+    parser.add_argument('--steps', type=int, default=30)
+    parser.add_argument('--tile-size', type=int, default=512)
+    parser.add_argument('--strength', type=float, default=.65)
+    parser.add_argument('--guidance', type=float, default=7.5)
+    parser.add_argument('--expansion-fraction', type=float, default=.125)
+    parser.add_argument('--max-nodes', type=int, default=3)
+    parser.add_argument('--guidance-weight', type=float, default=.5)
+    parser.add_argument('--guidance-steps', type=int, default=5)
+    parser.add_argument('--target-cache', type=Path)
+    parser.add_argument('--no-pyramids', action='store_true')
+    args = parser.parse_args()
+    config = MosaicConfig(**{key: getattr(args, key) for key in (
+        'method','seed','grid','steps','tile_size','strength','guidance',
+        'expansion_fraction','max_nodes','guidance_weight','guidance_steps')})
+    manifest = generate_mosaic(config, args.species, json.loads(args.catalog.read_text()),
+                               args.adapter, args.output, target_cache=args.target_cache,
+                               pyramids=not args.no_pyramids)
+    print(json.dumps({'manifest': str(args.output/'manifest.json'), 'metrics': manifest['metrics']}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

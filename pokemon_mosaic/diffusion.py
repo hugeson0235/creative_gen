@@ -1,0 +1,189 @@
+"""Original SD2 components with DDIM tile sampling; no image-reference adapters."""
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+
+
+def tensor_sha256(value: torch.Tensor) -> str:
+    value = value.detach().cpu().contiguous()
+    digest = hashlib.sha256(str((tuple(value.shape), str(value.dtype))).encode())
+    digest.update(value.numpy().tobytes())
+    return digest.hexdigest()
+
+
+def predicted_clean(noisy, prediction, alpha_bar, prediction_type):
+    """DDIM's x0 conversion, preserving autograd for input-latent guidance."""
+    alpha = torch.as_tensor(alpha_bar, device=noisy.device, dtype=noisy.dtype)
+    if prediction_type == 'epsilon':
+        return (noisy - (1-alpha).sqrt() * prediction) / alpha.sqrt()
+    if prediction_type == 'v_prediction':
+        return alpha.sqrt() * noisy - (1-alpha).sqrt() * prediction
+    if prediction_type == 'sample':
+        return prediction
+    raise ValueError(f'Unsupported scheduler prediction_type: {prediction_type}')
+
+
+def retained_timesteps(timesteps, steps, strength):
+    retained = min(int(steps * strength), steps)
+    if retained < 1:
+        raise ValueError('strength retains no denoising steps')
+    return timesteps[steps-retained:]
+
+
+def gaussian_pyramid_loss(image, target):
+    """Coarse color/layout loss: Gaussian blur followed by dyadic downsampling."""
+    if image.shape != target.shape:
+        raise ValueError('Guidance image and target shapes must match')
+    x, y = image.float(), target.float()
+    kernel = torch.tensor([1., 4., 6., 4., 1.], device=x.device)
+    kernel = (kernel[:, None] * kernel[None, :]) / 256
+    kernel = kernel[None, None].expand(x.shape[1], 1, 5, 5)
+    # Ignore fine anatomy: compare at 1/8, 1/16, and 1/32 resolutions.
+    losses = []
+    for level in range(5):
+        if min(x.shape[-2:]) < 4:
+            break
+        x = F.conv2d(F.pad(x, (2, 2, 2, 2), mode='replicate'), kernel,
+                     stride=2, groups=x.shape[1])
+        y = F.conv2d(F.pad(y, (2, 2, 2, 2), mode='replicate'), kernel,
+                     stride=2, groups=y.shape[1])
+        if level >= 2:
+            losses.append(F.mse_loss(x, y))
+    if not losses:
+        return F.mse_loss(x, y)
+    return torch.stack(losses).mean()
+
+
+class DiffusionBackend:
+    """One GPU, one native tile at a time. Import Diffusers only for real runs."""
+    def __init__(self, config, adapter: Path, device='cuda'):
+        from diffusers import DDIMScheduler, StableDiffusionPipeline
+        config.validate()
+        self.config = config
+        self.device = torch.device(device)
+        self.dtype = torch.float16 if self.device.type == 'cuda' else torch.float32
+        self.pipe = StableDiffusionPipeline.from_pretrained(
+            config.model, revision=config.revision, variant='fp16',
+            torch_dtype=self.dtype, safety_checker=None, requires_safety_checker=False,
+        )
+        adapter = Path(adapter)
+        self.pipe.load_lora_weights(str(adapter.parent if adapter.is_file() else adapter),
+                                    **({'weight_name': adapter.name} if adapter.is_file() else {}))
+        self.pipe.scheduler = DDIMScheduler.from_config(self.pipe.scheduler.config)
+        self.pipe.to(self.device)
+        # Original VAE, float32 for stable decoding and image-space derivatives.
+        self.pipe.vae.to(dtype=torch.float32)
+        for module in (self.pipe.unet, self.pipe.vae, self.pipe.text_encoder):
+            module.eval()
+            module.requires_grad_(False)
+        self.pipe.set_progress_bar_config(disable=True)
+        self.scale = float(self.pipe.vae.config.scaling_factor)
+        self.prompt_cache = {}
+        self.guidance_losses = []
+        self.timesteps = []
+        if self.device.type == 'cuda':
+            torch.cuda.reset_peak_memory_stats(self.device)
+
+    def _noise(self, shape, seed):
+        # CPU RNG stream is independent of CUDA tile scheduling.
+        generator = torch.Generator(device='cpu').manual_seed(seed)
+        return torch.randn(shape, generator=generator, dtype=torch.float32).to(self.device, self.dtype)
+
+    def _condition(self, prompt):
+        if prompt not in self.prompt_cache:
+            self.pipe.text_encoder.to(self.device)
+            with torch.no_grad():
+                positive, negative = self.pipe.encode_prompt(
+                    prompt, self.device, 1, True,
+                    negative_prompt='text, watermark, signature, cropped, malformed, blurry',
+                )
+            self.prompt_cache[prompt] = torch.cat([negative, positive]).detach().cpu()
+            self.pipe.text_encoder.to('cpu')
+        return self.prompt_cache[prompt].to(self.device)
+
+    def _predict(self, latent, timestep, condition, guidance):
+        with torch.no_grad():
+            model_input = torch.cat([latent, latent])
+            model_input = self.pipe.scheduler.scale_model_input(model_input, timestep)
+            unconditioned, conditioned = self.pipe.unet(
+                model_input, timestep, encoder_hidden_states=condition, return_dict=False,
+            )[0].chunk(2)
+            return unconditioned + guidance * (conditioned-unconditioned)
+
+    def _guide(self, latent, prediction, timestep, target, config):
+        # Stop-gradient score approximation bounds memory: gradients traverse x0
+        # conversion and the original VAE, not the frozen UNet's activation graph.
+        with torch.enable_grad():
+            variable = latent.detach().float().requires_grad_(True)
+            alpha = self.pipe.scheduler.alphas_cumprod[int(timestep)].to(self.device)
+            clean = predicted_clean(variable, prediction.detach().float(), alpha,
+                                    self.pipe.scheduler.config.prediction_type)
+            image = self.pipe.vae.decode(clean/self.scale, return_dict=False)[0]
+            loss = gaussian_pyramid_loss(image, target)
+            gradient, = torch.autograd.grad(loss, variable)
+            if not torch.isfinite(loss) or not torch.isfinite(gradient).all():
+                raise FloatingPointError('Nonfinite image guidance loss/gradient')
+            self.guidance_losses.append(float(loss.detach()))
+            rms = gradient.square().mean().sqrt().clamp_min(1e-8)
+            update = (gradient/rms).clamp(-3, 3)
+            step = config.guidance_weight * float((1-alpha).sqrt()) * .05
+            update = (step * update).clamp(-.2, .2)
+            guided = variable.detach() - update.detach()
+        return guided.to(self.dtype)
+
+    def _denoise(self, latent, timesteps, prompt, config, target=None):
+        condition = self._condition(prompt)
+        self.timesteps = [int(t) for t in timesteps]
+        for index, timestep in enumerate(timesteps):
+            prediction = self._predict(latent, timestep, condition, config.guidance)
+            if (target is not None and config.method == 'guided' and
+                    config.guidance_weight > 0 and index < config.guidance_steps):
+                latent = self._guide(latent, prediction, timestep, target, config)
+                prediction = self._predict(latent, timestep, condition, config.guidance)
+            with torch.no_grad():
+                latent = self.pipe.scheduler.step(prediction, timestep, latent, eta=0,
+                                                  return_dict=False)[0]
+            if not torch.isfinite(latent).all():
+                raise FloatingPointError('Nonfinite diffusion latent')
+        return latent.detach().float().cpu()
+
+    def sample_target(self, prompt, seed):
+        self.pipe.scheduler.set_timesteps(self.config.steps, device=self.device)
+        size = self.config.tile_size // self.pipe.vae_scale_factor
+        latent = self._noise((1, self.pipe.unet.config.in_channels, size, size), seed)
+        latent *= self.pipe.scheduler.init_noise_sigma
+        return self._denoise(latent, self.pipe.scheduler.timesteps, prompt, self.config)
+
+    def sample_tile(self, anchor, prompt, seed, config):
+        self.pipe.scheduler.set_timesteps(config.steps, device=self.device)
+        times = retained_timesteps(self.pipe.scheduler.timesteps, config.steps, config.strength)
+        clean = anchor.to(self.device, self.dtype)
+        noise = self._noise(clean.shape, seed)
+        latent = self.pipe.scheduler.add_noise(clean, noise, times[:1])
+        target = None
+        if config.method == 'guided' and config.guidance_weight > 0:
+            with torch.no_grad():
+                target = self.pipe.vae.decode(clean.float()/self.scale, return_dict=False)[0].detach()
+        return self._denoise(latent, times, prompt, config, target)
+
+    def decode(self, latent):
+        from PIL import Image
+        with torch.no_grad():
+            image = self.pipe.vae.decode(latent.to(self.device, torch.float32)/self.scale,
+                                         return_dict=False)[0]
+            image = (image.float().div(2).add(.5).clamp(0, 1)[0]
+                     .permute(1, 2, 0).cpu().numpy())
+        return Image.fromarray((image*255).round().astype('uint8'))
+
+    def metrics(self):
+        result = {'scheduler': dict(self.pipe.scheduler.config), 'timesteps': self.timesteps,
+                  'guidance_loss': self.guidance_losses,
+                  'guidance_gradient': 'stop-gradient UNet score; differentiate x0 and original VAE'}
+        if self.device.type == 'cuda':
+            result.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(self.device),
+                          peak_reserved_bytes=torch.cuda.max_memory_reserved(self.device))
+        return result
