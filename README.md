@@ -9,6 +9,32 @@ Two generation methods share one self-trained LoRA and the same generated global
 
 The browser reads exported images. It does not run diffusion or call a commercial model API.
 
+## Contextual 16×16 workflow
+
+The v3 configuration covers twelve evolution lines: the six v2 families plus Butterfree, Beedrill, Pidgeot, Vileplume, Victreebel and Poliwrath. Each root has 256 native 512-pixel tiles at 8192×8192; two selected tiles open into 8×8 child mosaics. Both methods use the same generated root target. The full matrix contains 24 examples, 72 nodes and 9,216 tiles.
+
+[Contextual data preparation](docs/DATA-v3.md) records 108 source depictions across all 36 stages, six pinned landscape photographs and 1,296 composites with aligned native-alpha masks. The continuation uses a normalized 2:1 foreground/background denoising loss, so adding scenery does not give every foreground pixel the same influence as a background pixel. Composite variants and flips are augmentation, not independent examples or a validation holdout.
+
+```bash
+.venv/bin/python -m pokemon_mosaic.data_v3 \
+  --output data/pokemon-v3 --catalog data/catalog.json \
+  --background-sources recipes/background-sources-v3.json
+.venv/bin/python -m pokemon_mosaic.train \
+  --data data/pokemon-v3 --output models/pokemon-v3 \
+  --init-adapter models/pokemon-v2-extra \
+  --steps 6000 --rank 8 --learning-rate 5e-5 --resolution 512 \
+  --accumulation 1 --seed 2028 --checkpoint-every 1000 --foreground-weight 2
+.venv/bin/python scripts/sample_checkpoints.py \
+  --adapter models/pokemon-v3 --panel recipes/checkpoint-panel-v3.json \
+  --output runs/panels-v3/plus-6000
+```
+
+The original v3 run loaded `models/pokemon-v2-selected`; the command uses its byte-identical `pokemon-v2-extra` parent, which the research bundle includes with its adjacent loss log.
+
+At inference, deterministic rules choose a varied forest, shore, meadow, coast, desert or ruins prompt from each **generated** target crop. No training artwork or photograph enters generation. Guided sampling can reduce gradients near a geometric center region to give character colors more freedom; this is an approximation, not learned segmentation. The viewer retains a bounded cache of native tiles while you pan and zoom. Website colors remain unchanged.
+
+Use one GPU compute owner on the tested host. Overlapping training and sampling triggered an unresolved CUDA launch failure; an identical preview succeeded while training compute was paused. Optional fixed-group UNet batching keeps per-item VAE guidance and decoding serial. Batch size is a literal prompt-plan input because different batch kernels can change numerical outputs. Production settings require the actual native512 timing, memory, visual and cache-repair checks in `scripts/profile_batching.py` and the release evidence.
+
 ## Expanded versioned workflow
 
 The v2 workflow covers Charizard, Venusaur, Blastoise, Alakazam, Gengar and Dragonite, including both earlier stages in each line. Generated images use captioned plain backgrounds selected to contrast with the character; website colors are unchanged. [Data preparation](docs/DATA-v2.md) records the 54 source depictions, 324 background composites and 648 cached flip variants separately.

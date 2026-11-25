@@ -203,7 +203,7 @@ export class MosaicViewer {
       const visible = x + (tx + tw) * scale >= 0 && y + (ty + th) * scale >= 0 && x + tx * scale <= this.width && y + ty * scale <= this.height;
       if (!visible) continue;
       // Native tiles are fetched only when they can add detail beyond the preview.
-      if (tile.image && scale * node.width > this.image.naturalWidth * 1.15) {
+      if (tile.image && scale * node.width * (this.dpr || 1) > this.image.naturalWidth * 1.15) {
         const key = `${tile.row}:${tile.col}`, cached = this.tileImages.get(key);
         details.push({ key, tile, distance: (x + (tx + tw / 2) * scale - this.width / 2) ** 2 + (y + (ty + th / 2) * scale - this.height / 2) ** 2 });
         if (cached?.image) {

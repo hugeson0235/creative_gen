@@ -74,11 +74,11 @@ test('manifest validation rejects mismatched labels and broken recursive links',
 
 // A controlled image loader exercises the real renderer's asynchronous state,
 // without a browser, network request, or fabricated gallery asset.
-async function rendererHarness({ width = 1000, height = 800 } = {}) {
+async function rendererHarness({ width = 1000, height = 800, dpr = 1 } = {}) {
   const { MosaicViewer } = await import('../dist/viewer.js');
   const originals = { window: globalThis.window, Image: globalThis.Image, ResizeObserver: globalThis.ResizeObserver };
   const loads = [], painted = [], states = [], detailErrors = [];
-  globalThis.window = { devicePixelRatio: 1 };
+  globalThis.window = { devicePixelRatio: dpr };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.Image = class { constructor() { this.naturalWidth = 2000; loads.push(this); } };
   const context = new Proxy({}, { get: (_target, name) => name === 'drawImage' ? image => painted.push(image.src) : () => {} });
@@ -127,6 +127,36 @@ function showCell(viewer, index) {
   viewer.view = { scale: 1, x: -(index % 16) * 512 - 0.5, y: -Math.floor(index / 16) * 512 - 0.5 };
   viewer.draw();
 }
+
+test('intermediate zoom loads native detail when its physical canvas pixels exceed the preview', async () => {
+  for (const dpr of [1, 2]) {
+    const h = await rendererHarness({ dpr });
+    try {
+      await openLarge(h, 'root');
+      h.viewer.view = { scale: 0.2, x: 0, y: 0 }; h.viewer.draw();
+      assert.equal(h.loads.length - 1, dpr === 2 ? 8 : 0,
+        'the same CSS zoom needs native detail on DPR2 but fits within the preview on DPR1');
+      if (dpr === 2) {
+        const image = h.loads.at(-1), url = image.src;
+        image.naturalWidth = 512; image.onload(); await flushImages();
+        assert.ok(h.painted.includes(url), 'decoded native pixels must actually paint at the intermediate zoom');
+      }
+    } finally { h.restore(); }
+  }
+});
+
+test('detail resolution uses the capped canvas DPR rather than the uncapped device ratio', async () => {
+  const h = await rendererHarness({ dpr: 3 });
+  try {
+    await openLarge(h, 'root');
+    assert.equal(h.viewer.canvas.width, 2000);
+    assert.equal(h.viewer.canvas.height, 1600);
+    h.viewer.view = { scale: 0.11, x: 0, y: 0 }; h.viewer.draw();
+    assert.equal(h.loads.length - 1, 0, '1802 backing pixels fit the preview even on a DPR3 device');
+    h.viewer.view = { scale: 0.2, x: 0, y: 0 }; h.viewer.draw();
+    assert.equal(h.loads.length - 1, 8, '3277 backing pixels require native detail under the same cap');
+  } finally { h.restore(); }
+});
 
 test('large-grid detail loads are bounded and newly visible cells precede old queued cells', async () => {
   const h = await rendererHarness();
