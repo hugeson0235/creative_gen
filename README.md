@@ -29,6 +29,16 @@ The v3 configuration covers twelve evolution lines: the six v2 families plus But
   --output runs/panels-v3/plus-6000
 ```
 
+A further foreground-focused stage uses the completed contextual adapter as its warm start. The matched panels showed better scenery but missing stage features, so this stage increases the foreground weight while keeping the dataset unchanged:
+
+```bash
+.venv/bin/python -m pokemon_mosaic.train \
+  --data data/pokemon-v3 --output models/pokemon-v3-foreground \
+  --init-adapter models/pokemon-v3 \
+  --steps 6000 --rank 8 --learning-rate 5e-5 --resolution 512 \
+  --accumulation 1 --seed 2029 --checkpoint-every 1000 --foreground-weight 12
+```
+
 The original v3 run loaded `models/pokemon-v2-selected`; the command uses its byte-identical `pokemon-v2-extra` parent, which the research bundle includes with its adjacent loss log.
 
 At inference, deterministic rules choose a varied forest, shore, meadow, coast, desert or ruins prompt from each **generated** target crop. No training artwork or photograph enters generation. Guided sampling can reduce gradients near a geometric center region to give character colors more freedom; this is an approximation, not learned segmentation. The viewer retains a bounded cache of native tiles while you pan and zoom. Website colors remain unchanged.

@@ -37,13 +37,14 @@ Create `pokemon_mosaic/contextual.py`, `pokemon_mosaic/data_v3.py`, `recipes/bac
 Modify `pokemon_mosaic/train.py`; add `tests/test_training_foreground.py`. Add `foreground_weight` default1 with legacy config serialization; nondefault2 requires validated same-size native alpha masks and hashes. Cache downsampled masks with identical flip transform. Loss is normalized weighted per-pixel denoising MSE; tests pin mask alignment, valid empty/full masks, 2:1 influence, rejected mask mutation, exact default loss and legacy resume identity.
 
 - [x] RED→GREEN focused training tests, then full source suite.
-- [ ] Train actual6,000-update continuation from selected6,300; retain every1,000 checkpoint and finite loss/gradient records.
+- [x] Train actual6,000-update continuation from selected6,300; retain every1,000 checkpoint and finite loss/gradient records.
+- [ ] Complete the evidence-driven additional6,000-update foreground12 continuation from actual12,300, then compare matched36-stage panels before final selection.
 
 ### Task 3: Tile controls and complete release ancestry
 
 Modify core/diffusion/generation/verifier/release only through optional versioned controls. Add tests for old hash stability, context-dependent actual tile prompt identity, crop/control validation, geometric foreground-protection gradient behavior, changed-control resume rejection, and arbitrary complete warm-start chains. Package new sources and all ancestors explicitly. Actual generation must pass controlled16×16 crop pilots before the full release is frozen.
 
-- [ ] RED→GREEN contracts and full suite.
+- [x] RED→GREEN contracts and full suite.
 - [ ] Compare checkpoints and pilot settings; freeze selected adapter/prompt/seed/evidence hashes in `recipes/gallery-v3.json`.
 
 ### Task 4: Bounded 8192px viewer
@@ -65,3 +66,5 @@ Modify `web/dist/viewer.js` and renderer tests after native Site source opening.
 Initial v3 recon is complete. Prior v2 actual times imply approximately3.6–6.8 hours for the expanded guided lane before changes; this is an estimate, not a completed run. GPU is idle and the existing feature branch is clean. No new integration branch or approval gate is needed for this requested iteration.
 
 The implementation and actual1,296-composite dataset are committed in72e3420. Independent reviews passed150Python/18viewer tests, with exact legacy training/run identities retained. Training6000additional updates is running with masks2:1 from the6300parent; fixed36baseline and28tilecrop pilot are complete. A subsequent optional `pyramids:false` extension passed154Python tests and removes unused exports. Fixed-group UNet batching is being implemented and requires actual GPU profiling before production selection. Native512 output and serial per-item VAE guidance/decode remain required.
+
+The first contextual stage completed6,000 finite/unskipped updates at foreground2, actual cumulative12,300. Full matched native-image review rejected both+3000/+6000 for final selection despite richer scenery: defining wings/flames, plant stages, crests and spirals remained unreliable. A bounded second6,000-update stage is running at foreground12, same data/LR5e-5, seed2029, initialized from actualv3; planned cumulative18,300. This is an objective adjustment supported by image evidence, not a claim that additional steps guarantee recognition. CPU input preflight passed identity21908df904ed5ea0423e27b20a277716b731e320cc5db20b094c42d35b7902bc.
