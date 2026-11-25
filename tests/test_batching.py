@@ -68,6 +68,26 @@ class GroupBackend(FakeBackend):
         raise AssertionError('Opted-in groups must use sample_tiles')
 
 
+class DriftingBackend(GroupBackend):
+    """Different invocations may regenerate different valid guided outputs."""
+    def __init__(self, delta=0, *, interrupt_child=False):
+        super().__init__()
+        self.delta, self.interrupt_child = delta, interrupt_child
+
+    def _check_child(self, prompts):
+        if self.interrupt_child and any('charmander' in prompt for prompt in prompts):
+            raise RuntimeError('Interrupted child regeneration')
+
+    def sample_tile(self, anchor, prompt, seed, config, **kwargs):
+        self._check_child([prompt])
+        return FakeBackend.sample_tile(self, anchor, prompt, seed, config, **kwargs) + self.delta
+
+    def sample_tiles(self, anchors, prompts, seeds, config, **kwargs):
+        self._check_child(prompts)
+        return [value + self.delta for value in
+                super().sample_tiles(anchors, prompts, seeds, config, **kwargs)]
+
+
 class BatchingTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -153,6 +173,85 @@ class BatchingTests(unittest.TestCase):
             self.assertEqual((directory / name).read_bytes(), raw)
         verify_run(self.root / 'grouped/charizard/bootstrap', 'charizard', 'bootstrap', CATALOG, self.adapter,
                    self.config, pyramids=False, prompt_plan=self.plan_for(2))
+
+    def test_changed_selected_parent_regenerates_children_and_retains_valid_neighbors(self):
+        config = replace(self.config, grid=4, method='guided', expansion_fraction=.0625)
+        for size in [1, 4, 8]:
+            with self.subTest(batch_size=size):
+                name = f'changed-parent-{size}'
+                directory = self.root / name / 'charizard/guided'
+                initial = self.run_grouped(DriftingBackend(), size=size, config=config, name=name)
+                selected = next(tile for tile in initial['nodes']['root']['tiles'] if tile['child_id'])
+                old_child = initial['nodes'][selected['child_id']]
+                retained = {}
+                for tile in initial['nodes']['root']['tiles']:
+                    if not tile['child_id']:
+                        checkpoint = directory / tile['latent']
+                        for path in [checkpoint, checkpoint.with_suffix('.png'), checkpoint.with_suffix('.json')]:
+                            retained[path] = path.read_bytes()
+                (directory / selected['image']).write_bytes(b'corrupt selected parent')
+
+                repaired = self.run_grouped(DriftingBackend(.37), size=size, config=config, name=name)
+                parent = next(tile for tile in repaired['nodes']['root']['tiles'] if tile['child_id'])
+                child = repaired['nodes'][parent['child_id']]
+                self.assertNotEqual(parent['latent_sha256'], selected['latent_sha256'])
+                self.assertEqual(child['anchor_sha256'], parent['latent_sha256'])
+                self.assertEqual((directory / child['target']).read_bytes(),
+                                 (directory / parent['image']).read_bytes())
+                self.assertEqual(len(child['tiles']), 4)
+                for old, current in zip(old_child['tiles'], child['tiles']):
+                    self.assertNotEqual(current['latent_sha256'], old['latent_sha256'])
+                    self.assertNotEqual(current['identity']['anchor_sha256'], old['identity']['anchor_sha256'])
+                for path, raw in retained.items():
+                    self.assertEqual(path.read_bytes(), raw)
+                self.assertEqual(repaired['metrics']['generated_tiles'], 5)
+                verify_run(directory, 'charizard', 'guided', CATALOG, self.adapter,
+                           config, pyramids=False, prompt_plan=self.plan_for(size))
+
+                # A further backend drift cannot change any now-valid asset.
+                resumed = DriftingBackend(.77)
+                self.run_grouped(resumed, size=size, config=config, name=name)
+                self.assertEqual((resumed.targets, resumed.tiles, resumed.groups), (0, 0, []))
+
+    def test_interrupted_changed_parent_child_repair_stays_incomplete_then_recovers(self):
+        config = replace(self.config, grid=4, method='guided', expansion_fraction=.0625)
+        for size in [1, 4, 8]:
+            with self.subTest(batch_size=size):
+                name = f'interrupted-child-{size}'
+                directory = self.root / name / 'charizard/guided'
+                initial = self.run_grouped(DriftingBackend(), size=size, config=config, name=name)
+                selected = next(tile for tile in initial['nodes']['root']['tiles'] if tile['child_id'])
+                old_child = initial['nodes'][selected['child_id']]
+                neighbors = {tile['image']: (directory / tile['image']).read_bytes()
+                             for tile in initial['nodes']['root']['tiles'] if not tile['child_id']}
+                (directory / selected['image']).write_bytes(b'corrupt selected parent')
+
+                with self.assertRaisesRegex(RuntimeError, 'Interrupted child regeneration'):
+                    self.run_grouped(DriftingBackend(.37, interrupt_child=True),
+                                     size=size, config=config, name=name)
+                partial = json.loads((directory / 'manifest.json').read_text())
+                self.assertFalse(partial.get('complete'))
+                repaired_parent = next(tile for tile in partial['nodes']['root']['tiles'] if tile['child_id'])
+                self.assertNotEqual(repaired_parent['latent_sha256'], selected['latent_sha256'])
+                with self.assertRaisesRegex(ValueError, 'not complete'):
+                    verify_run(directory, 'charizard', 'guided', CATALOG, self.adapter,
+                               config, pyramids=False, prompt_plan=self.plan_for(size))
+
+                # Retain the repaired parent from the interrupted invocation,
+                # even when subsequent child sampling drifts again.
+                recovered = self.run_grouped(DriftingBackend(.91), size=size, config=config, name=name)
+                parent = next(tile for tile in recovered['nodes']['root']['tiles'] if tile['child_id'])
+                child = recovered['nodes'][parent['child_id']]
+                self.assertEqual(parent['latent_sha256'], repaired_parent['latent_sha256'])
+                self.assertEqual(child['anchor_sha256'], parent['latent_sha256'])
+                self.assertEqual((directory / child['target']).read_bytes(),
+                                 (directory / parent['image']).read_bytes())
+                for old, current in zip(old_child['tiles'], child['tiles']):
+                    self.assertNotEqual(current['latent_sha256'], old['latent_sha256'])
+                for path, raw in neighbors.items():
+                    self.assertEqual((directory / path).read_bytes(), raw)
+                verify_run(directory, 'charizard', 'guided', CATALOG, self.adapter,
+                           config, pyramids=False, prompt_plan=self.plan_for(size))
 
     def test_missing_member_does_not_shrink_group_or_shift_following_groups(self):
         initial = GroupBackend()
