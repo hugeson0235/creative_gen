@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from itertools import islice
 import math
 import os
 import tempfile
@@ -89,8 +90,8 @@ def _cached_target(backend, config, prompt, seed, adapter_hash, cache, *, negati
     return target, recipe
 
 
-def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash,
-          *, target_image=None, controls=None):
+def _tile_spec(anchor, prompt, seed, config, output, node_id, row, col, run_hash,
+               *, target_image=None, controls=None):
     relative = f'nodes/{node_id}/tiles/{row}_{col}'
     checkpoint = Path(output)/(relative+'.pt')
     image_path = Path(output)/(relative+'.png')
@@ -103,6 +104,11 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
         if target_image is None:
             raise ValueError('Guided tile requires its actual global pixel crop')
         identity['guidance_target_sha256'] = hashlib.sha256(target_image.convert('RGB').tobytes()).hexdigest()
+    return relative, checkpoint, image_path, sidecar, identity
+
+
+def _cached_tile(spec):
+    _, checkpoint, image_path, sidecar, identity = spec
     if sidecar.is_file() and checkpoint.is_file() and image_path.is_file():
         try:
             record = json.loads(sidecar.read_text())
@@ -113,9 +119,21 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
                 return clean, record, True
         except (ValueError, KeyError, RuntimeError, OSError, EOFError):
             pass
+    return None
+
+
+def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash,
+          *, target_image=None, controls=None, precomputed_clean=None):
+    spec = _tile_spec(anchor,prompt,seed,config,output,node_id,row,col,run_hash,
+                      target_image=target_image,controls=controls)
+    cached = _cached_tile(spec)
+    if cached is not None:
+        return cached
+    relative, checkpoint, image_path, sidecar, identity = spec
     kwargs = {'target_image': target_image} if config.method == 'guided' else {}
     kwargs.update(controls or {})
-    clean = backend.sample_tile(anchor, prompt, seed, config, **kwargs).detach().cpu()
+    clean = (backend.sample_tile(anchor,prompt,seed,config,**kwargs)
+             if precomputed_clean is None else precomputed_clean).detach().cpu()
     if not torch.isfinite(clean).all():
         raise FloatingPointError('Backend returned a nonfinite tile')
     image = backend.decode(clean)
@@ -190,7 +208,7 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
         manifest['release_sha256'] = release_sha256
     pending = [('root', species, None, None, anchor)]
     created = 1
-    generated_tiles = resumed_tiles = 0
+    generated_tiles = resumed_tiles = sampled_tiles = recomputed_cached_tiles = 0
     while pending:
         node_id, node_species, parent_id, parent_tile, node_anchor = pending.pop(0)
         tile_species = entries[node_species].get('predecessor')
@@ -211,19 +229,55 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
                 if config.method == 'guided' or (prompt_plan and 'tile_context' in prompt_plan) else None)
             may_recurse = entries[tile_species].get('predecessor') is not None
             selected = set(select_expansions(node_grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
-            for row in range(node_grid):
-                for col in range(node_grid):
-                    initial = expanded[:, :, row*height:(row+1)*height, col*width:(col+1)*width].contiguous()
-                    tile_seed = stable_seed(config.seed, node_id, 'tile', row, col)
-                    pixel_crop = (target_canvas.crop((col*config.tile_size, row*config.tile_size,
-                                  (col+1)*config.tile_size, (row+1)*config.tile_size))
-                                  if target_canvas is not None else None)
-                    context = resolve_tile_context(prompt_plan, tile_species, config.seed, node_id, row, col, pixel_crop)
-                    clean, tile, resumed = _tile(backend, initial, context['prompt'] or prompt_for(tile_species), tile_seed,
+            def tile_requests():
+                for row in range(node_grid):
+                    for col in range(node_grid):
+                        initial = expanded[:, :, row*height:(row+1)*height, col*width:(col+1)*width].contiguous()
+                        tile_seed = stable_seed(config.seed,node_id,'tile',row,col)
+                        pixel_crop = (target_canvas.crop((col*config.tile_size,row*config.tile_size,
+                            (col+1)*config.tile_size,(row+1)*config.tile_size)) if target_canvas is not None else None)
+                        context = resolve_tile_context(prompt_plan,tile_species,config.seed,node_id,row,col,pixel_crop)
+                        yield {'anchor':initial,'prompt':context['prompt'] or prompt_for(tile_species),
+                               'seed':tile_seed,'row':row,'col':col,'target_image':pixel_crop,
+                               'controls':context['controls']}
+            requests = iter(tile_requests())
+            batch_size = prompt_plan.get('tile_batching',{}).get('size',1) if prompt_plan else 1
+            while group := list(islice(requests,batch_size)):
+                computed = [None] * len(group)
+                cached = [None] * len(group)
+                sampled_group = False
+                if batch_size > 1:
+                    states = [_tile_spec(item['anchor'],item['prompt'],item['seed'],config,output,
+                        node_id,item['row'],item['col'],run_hash,target_image=item['target_image'],
+                        controls=item['controls']) for item in group]
+                    cached = [_cached_tile(state) for state in states]
+                    if any(value is None for value in cached):
+                        # Recompute the original complete coordinate group, even
+                        # if only one member needs repair. _tile retains valid
+                        # persisted members and their selected-child anchors.
+                        computed = backend.sample_tiles([item['anchor'] for item in group],
+                            [item['prompt'] for item in group],[item['seed'] for item in group],config,
+                            target_images=([item['target_image'] for item in group] if config.method == 'guided' else None),
+                            controls=[item['controls'] for item in group])
+                        if len(computed) != len(group) or any(not isinstance(value,torch.Tensor) for value in computed):
+                            raise ValueError('Batched backend returned invalid tile outputs/count')
+                        sampled_group = True
+                        sampled_tiles += len(group)
+                for index,(item,precomputed) in enumerate(zip(group,computed)):
+                    row,col = item['row'],item['col']
+                    if batch_size > 1 and not sampled_group:
+                        clean,tile,resumed = cached[index]
+                    else:
+                        clean, tile, resumed = _tile(backend,item['anchor'],item['prompt'],item['seed'],
                                                 config, output, node_id, row, col, run_hash,
-                                                target_image=pixel_crop, controls=context['controls'])
+                                                target_image=item['target_image'],controls=item['controls'],
+                                                precomputed_clean=precomputed)
                     resumed_tiles += int(resumed)
                     generated_tiles += int(not resumed)
+                    if batch_size == 1:
+                        sampled_tiles += int(not resumed)
+                    elif sampled_group and resumed:
+                        recomputed_cached_tiles += 1
                     if (row, col) in selected and created < config.max_nodes:
                         child_id = f'{node_id}-{row}-{col}'
                         tile['child_id'] = child_id
@@ -237,7 +291,8 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
         atomic_json(output/'manifest.json', manifest)
     metrics = backend.metrics() if hasattr(backend, 'metrics') else {}
     metrics.update(elapsed_seconds=time.monotonic()-started, generated_tiles=generated_tiles,
-                   resumed_tiles=resumed_tiles, node_count=len(manifest['nodes']))
+                   resumed_tiles=resumed_tiles,sampled_tiles=sampled_tiles,
+                   recomputed_cached_tiles=recomputed_cached_tiles,node_count=len(manifest['nodes']))
     manifest['metrics'] = metrics
     manifest['complete'] = True
     atomic_json(output/'manifest.json', manifest)

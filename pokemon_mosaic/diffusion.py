@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import math
 from pathlib import Path
 
 import torch
@@ -81,7 +82,7 @@ def protected_guidance_loss(image, target, protection=0):
 
 
 class DiffusionBackend:
-    """One GPU, one native tile at a time. Import Diffusers only for real runs."""
+    """One GPU pipeline with optional UNet batches and serial per-item VAE work."""
     def __init__(self, config, adapter: Path, device='cuda', *, negative_prompt=None):
         from diffusers import DDIMScheduler, StableDiffusionPipeline
         config.validate()
@@ -137,6 +138,11 @@ class DiffusionBackend:
                 model_input, timestep, encoder_hidden_states=condition, return_dict=False,
             )[0].chunk(2)
             return unconditioned + guidance * (conditioned-unconditioned)
+
+    def _conditions(self, prompts):
+        # _predict doubles latents as [all unconditional, all conditional].
+        pairs = [self._condition(prompt) for prompt in prompts]
+        return torch.cat([pair[:1] for pair in pairs] + [pair[1:] for pair in pairs])
 
     def _guide(self, latent, prediction, timestep, target, config, foreground_protection=0):
         # Stop-gradient score approximation bounds memory: gradients traverse x0
@@ -196,6 +202,60 @@ class DiffusionBackend:
         if config.method == 'guided' and config.guidance_weight > 0:
             target = guidance_target_tensor(target_image, self.device)
         return self._denoise(latent, times, prompt, config, target, foreground_protection)
+
+    def sample_tiles(self, anchors, prompts, seeds, config, *, target_images=None, controls=None):
+        """Batch only UNet/DDIM; preserve singleton noise and VAE guide math."""
+        config.validate()
+        count = len(anchors)
+        if not 1 <= count <= 8 or len(prompts) != count or len(seeds) != count:
+            raise ValueError('Batches require 1..8 aligned anchors, prompts and seeds')
+        if any(not isinstance(prompt,str) or not prompt.strip() for prompt in prompts):
+            raise ValueError('Every batched tile needs a nonempty prompt')
+        if any(type(seed) is not int or not 0 <= seed < 2**63 for seed in seeds):
+            raise ValueError('Every batched tile needs a valid independent seed')
+        if any(not isinstance(anchor,torch.Tensor) or anchor.ndim != 4 or anchor.shape[0] != 1
+               or anchor.shape != anchors[0].shape or not torch.isfinite(anchor).all() for anchor in anchors):
+            raise ValueError('Batched tile anchors must be finite aligned singleton NCHW tensors')
+        if target_images is not None and (len(target_images) != count or any(
+            image is None or image.size != (config.tile_size,config.tile_size) for image in target_images)):
+            raise ValueError('target_images must align with the native tile dimensions')
+        if config.method == 'guided' and target_images is None:
+            raise ValueError('Guided batched sampling requires actual target_images')
+        controls = [{} for _ in anchors] if controls is None else controls
+        if len(controls) != count or any(not isinstance(control,dict) or set(control)-{'foreground_protection'}
+            for control in controls):
+            raise ValueError('Batched controls must align and contain supported guidance controls')
+        for control in controls:
+            value = control.get('foreground_protection',0)
+            if type(value) not in (int,float) or not math.isfinite(value) or not 0 <= value <= 1:
+                raise ValueError('Invalid batched foreground_protection')
+        if count == 1:
+            kwargs = dict(controls[0])
+            if target_images is not None:
+                kwargs['target_image'] = target_images[0]
+            return [self.sample_tile(anchors[0],prompts[0],seeds[0],config,**kwargs)]
+        self.pipe.scheduler.set_timesteps(config.steps,device=self.device)
+        times = retained_timesteps(self.pipe.scheduler.timesteps,config.steps,config.strength)
+        clean = torch.cat([anchor.to(self.device,self.dtype) for anchor in anchors])
+        # Keep each seed's original singleton RNG shape, then concatenate.
+        noise = torch.cat([self._noise(anchor.shape,seed) for anchor,seed in zip(anchors,seeds)])
+        latent = self.pipe.scheduler.add_noise(clean,noise,times[:1])
+        condition = self._conditions(prompts)
+        targets = ([guidance_target_tensor(image,self.device) for image in target_images]
+                   if config.method == 'guided' and config.guidance_weight > 0 else None)
+        self.timesteps = [int(t) for t in times]
+        for index,timestep in enumerate(times):
+            prediction = self._predict(latent,timestep,condition,config.guidance)
+            if targets is not None and index < config.guidance_steps:
+                # Each loss and RMS sees precisely one sample, as in _denoise.
+                latent = torch.cat([self._guide(latent[i:i+1],prediction[i:i+1],timestep,
+                    targets[i],config,controls[i].get('foreground_protection',0)) for i in range(count)])
+                prediction = self._predict(latent,timestep,condition,config.guidance)
+            with torch.no_grad():
+                latent = self.pipe.scheduler.step(prediction,timestep,latent,eta=0,return_dict=False)[0]
+            if not torch.isfinite(latent).all():
+                raise FloatingPointError('Nonfinite batched diffusion latent')
+        return [latent[i:i+1].detach().float().cpu() for i in range(count)]
 
     def decode(self, latent):
         from PIL import Image

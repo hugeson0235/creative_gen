@@ -231,14 +231,22 @@ class ReleaseLineageTests(unittest.TestCase):
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('v3 source fixture\n')
-        for relative in ['scripts/pilot_contextual.py', 'scripts/assess_contextual_panels.py']:
+        for relative in ['scripts/pilot_contextual.py', 'scripts/assess_contextual_panels.py', 'scripts/monitor_gpu.py']:
             path = self.root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('contextual evidence reproduction fixture\n')
+        observations=[]
+        for filename in ['gpu-monitor.jsonl','gpu-summary.json','visual-review.json','performance.json']:
+            path=release.path('report_root')/filename
+            path.write_text('{"observation":"completed after recipe freeze"}\n')
+            observations.append(path.relative_to(self.root).as_posix())
         output = self.root / 'deliverables/lineage.zip'
         bundle_release(release, output=output)
         with zipfile.ZipFile(output) as archive:
             manifest = json.loads(archive.read('BUNDLE_MANIFEST.json'))
+            for relative in observations:
+                self.assertEqual(archive.read(relative),(self.root/relative).read_bytes())
+                self.assertEqual(manifest['files'][relative]['sha256'],file_sha256(self.root/relative))
             for entry in self.data['lineage']:
                 loss = str(Path(entry['training_record']).parent / 'loss.jsonl')
                 for relative in [entry['adapter'], entry['training_record'], loss]:
@@ -248,6 +256,7 @@ class ReleaseLineageTests(unittest.TestCase):
                 self.assertIn(relative, archive.namelist())
             self.assertIn('scripts/pilot_contextual.py', archive.namelist())
             self.assertIn('scripts/assess_contextual_panels.py', archive.namelist())
+            self.assertIn('scripts/monitor_gpu.py', archive.namelist())
             extracted = self.root / 'extracted'
             archive.extractall(extracted)
         restored = load_release(extracted / self.recipe.relative_to(self.root), root=extracted)

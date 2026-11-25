@@ -29,14 +29,14 @@
 
 Create `pokemon_mosaic/contextual.py`, `pokemon_mosaic/data_v3.py`, `recipes/background-sources-v3.json` and focused tests. Contextual module exports `FAMILIES_V3`, `FEATURES_V3`, a literal prompt-plan factory and pure deterministic per-tile resolution. Dataset preparation accepts pinned depiction bytes and six verified background records, produces two subject sizes, exact alpha masks, captions, source/composite hashes and provenance. Assert all36 stages/108 distinct depictions, unchanged opaque foreground colors, varied background pixels, deterministic crops, balanced counts, unsafe-source rejection and legacy v2 preservation.
 
-- [ ] Watch focused tests fail, implement and pass them; visually inspect actual data contact sheets.
-- [ ] Prepare actual dataset and fixed36-species checkpoint panel.
+- [x] Watch focused tests fail, implement and pass them; visually inspect actual data contact sheets.
+- [x] Prepare actual dataset and fixed36-species checkpoint panel.
 
 ### Task 2: Foreground-aware continuation
 
 Modify `pokemon_mosaic/train.py`; add `tests/test_training_foreground.py`. Add `foreground_weight` default1 with legacy config serialization; nondefault2 requires validated same-size native alpha masks and hashes. Cache downsampled masks with identical flip transform. Loss is normalized weighted per-pixel denoising MSE; tests pin mask alignment, valid empty/full masks, 2:1 influence, rejected mask mutation, exact default loss and legacy resume identity.
 
-- [ ] RED→GREEN focused training tests, then full source suite.
+- [x] RED→GREEN focused training tests, then full source suite.
 - [ ] Train actual6,000-update continuation from selected6,300; retain every1,000 checkpoint and finite loss/gradient records.
 
 ### Task 3: Tile controls and complete release ancestry
@@ -50,7 +50,7 @@ Modify core/diffusion/generation/verifier/release only through optional versione
 
 Modify `web/dist/viewer.js` and renderer tests after native Site source opening. Bound decoded tile cache at64–96 and active detail requests at6–8; preserve visibility priority and stale response protection. Tests explore a synthetic16×16 manifest, pan beyond cache capacity, return/refetch, and resolve stale requests after selection changes.
 
-- [ ] RED→GREEN renderer tests, then all viewer tests.
+- [x] RED→GREEN renderer tests, then all viewer tests.
 
 ### Task 5: Actual gallery and delivery
 
@@ -63,3 +63,5 @@ Modify `web/dist/viewer.js` and renderer tests after native Site source opening.
 ## Progress
 
 Initial v3 recon is complete. Prior v2 actual times imply approximately3.6–6.8 hours for the expanded guided lane before changes; this is an estimate, not a completed run. GPU is idle and the existing feature branch is clean. No new integration branch or approval gate is needed for this requested iteration.
+
+The implementation and actual1,296-composite dataset are committed in72e3420. Independent reviews passed150Python/18viewer tests, with exact legacy training/run identities retained. Training6000additional updates is running with masks2:1 from the6300parent; fixed36baseline and28tilecrop pilot are complete. A subsequent optional `pyramids:false` extension passed154Python tests and removes unused exports. Fixed-group UNet batching is being implemented and requires actual GPU profiling before production selection. Native512 output and serial per-item VAE guidance/decode remain required.

@@ -70,6 +70,12 @@ def validate_prompt_plan(plan, path):
         raise ValueError('Prompt plan must cover exactly the requested evolution path')
     if any(not isinstance(value,str) or not value.strip() for value in plan['species'].values()):
         raise ValueError('Every species prompt must be nonempty')
+    if 'tile_batching' in plan:
+        batching = plan['tile_batching']
+        if (not isinstance(batching,dict) or set(batching) != {'version','size'}
+            or type(batching.get('version')) is not int or batching['version'] != 1
+            or type(batching.get('size')) is not int or not 1 <= batching['size'] <= 8):
+            raise ValueError('tile_batching requires version 1 and an integer size between 1 and 8')
     if 'tile_context' in plan:
         from .contextual import validate_context
         validate_context(plan, path)

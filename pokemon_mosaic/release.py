@@ -53,10 +53,12 @@ BUNDLE_SOURCES = (
 )
 V3_BUNDLE_SOURCES = (
     'pokemon_mosaic/contextual.py','pokemon_mosaic/data_v3.py',
-    'scripts/pilot_contextual.py','scripts/assess_contextual_panels.py',
+    'scripts/pilot_contextual.py','scripts/assess_contextual_panels.py','scripts/monitor_gpu.py',
+    'scripts/profile_batching.py',
     'recipes/checkpoint-panel-v3.json','recipes/background-sources-v3.json',
     'tests/test_contextual.py','tests/test_data_v3.py',
-    'tests/test_training_foreground.py','tests/test_release_lineage.py',
+    'tests/test_training_foreground.py','tests/test_release_lineage.py','tests/test_release_pyramids.py',
+    'tests/test_batching.py',
     'docs/DATA-v3.md','docs/RESULTS-v3.md',
     'docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md',
     'docs/superpowers/plans/2026-11-26-pokemon-contextual-v3.md',
@@ -222,6 +224,8 @@ def load_release(path, *, root=PROJECT_ROOT):
             raise ValueError(f'Release {key} must be unique nonempty names')
     if set(data['methods']) - METHODS:
         raise ValueError('Unsupported release method')
+    if 'pyramids' in data and type(data['pyramids']) is not bool:
+        raise ValueError('Release pyramids must be a boolean when specified')
     if 'lineage' in data and any(key in data or key+'_sha256' in data for key in OPTIONAL_SOURCE_KEYS):
         raise ValueError('Cannot mix generic lineage with legacy initial/ancestor source formats')
     ancestor_keys=('ancestor_adapter','ancestor_training_record')
@@ -359,14 +363,16 @@ def expected_tree(release, species, method):
 def _identity(release, species, method):
     from .generate import generation_recipe
     recipe, digest = generation_recipe(release.config(method), species, release.catalog,
-        release.data['adapter_sha256'], prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
+        release.data['adapter_sha256'], pyramids=release.data.get('pyramids',True),
+        prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
     return {'run_hash': digest, **recipe}
 
 
 def _verify_run(release, species, method):
     from scripts.verify_gallery import verify_run
     return verify_run(release.run_path(species, method), species, method, release.catalog,
-        release.path('adapter'), release.config(method), prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
+        release.path('adapter'), release.config(method), pyramids=release.data.get('pyramids',True),
+        prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
 
 
 def _assert_tree(release,species,method,manifest):
@@ -400,7 +406,8 @@ def completed_run(release, species, method):
         return None
     from scripts.verify_gallery import validate_run_identity
     validate_run_identity(directory, species, method, release.catalog, release.path('adapter'),
-        release.config(method), prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
+        release.config(method), pyramids=release.data.get('pyramids',True),
+        prompt_plan=release.data['prompts'][species], release_sha256=release.sha256)
     if manifest.get('complete') is not True:
         return None
     try:
@@ -429,6 +436,8 @@ def generation_command(release, species, method):
         value = getattr(config,key)
         if value is not None:
             command.extend(['--'+key.replace('_','-'), str(value)])
+    if not release.data.get('pyramids',True):
+        command.append('--no-pyramids')
     return command
 
 
@@ -694,6 +703,11 @@ def bundle_release(release, *, output=None):
         paths.update((entry['adapter'],entry['training_record'],_lineage_loss(entry)))
     for name,method in release.pairs():
         paths.update((release.run_path(name,method)/filename).relative_to(release.root).as_posix() for filename in ('manifest.json','run.json'))
+    # Observations produced after recipe freeze are bound by BUNDLE_MANIFEST.
+    for filename in ('gpu-monitor.jsonl','gpu-summary.json','visual-review.json','performance.json'):
+        observation=release.path('report_root')/filename
+        if observation.is_file():
+            paths.add(observation.relative_to(release.root).as_posix())
     payloads={relative:_path(release.root,relative,exists=True).read_bytes() for relative in sorted(paths)}
     payloads['BUNDLE_README.md']=(f'# {release.data["name"]} research release\n\n'
         f'Release recipe SHA256: {release.sha256}\nVerified {len(report["recipes"])} recipes.\n\n'
