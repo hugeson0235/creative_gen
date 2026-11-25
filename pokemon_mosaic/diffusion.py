@@ -8,6 +8,14 @@ import torch
 import torch.nn.functional as F
 
 
+def guidance_target_tensor(image, device='cpu'):
+    """Actual generated node-pixel crop in the original VAE's [-1, 1] range."""
+    import numpy as np
+    array = np.array(image.convert('RGB'), dtype=np.float32, copy=True)
+    return (torch.from_numpy(array).permute(2, 0, 1).unsqueeze(0)
+            .div(127.5).sub(1).to(device=device)).detach()
+
+
 def tensor_sha256(value: torch.Tensor) -> str:
     value = value.detach().cpu().contiguous()
     digest = hashlib.sha256(str((tuple(value.shape), str(value.dtype))).encode())
@@ -158,7 +166,11 @@ class DiffusionBackend:
         latent *= self.pipe.scheduler.init_noise_sigma
         return self._denoise(latent, self.pipe.scheduler.timesteps, prompt, self.config)
 
-    def sample_tile(self, anchor, prompt, seed, config):
+    def sample_tile(self, anchor, prompt, seed, config, *, target_image=None):
+        if config.method == 'guided' and target_image is None:
+            raise ValueError('Guided sampling requires target_image from the actual generated node pixels')
+        if target_image is not None and target_image.size != (config.tile_size, config.tile_size):
+            raise ValueError('target_image must match the configured native tile size')
         self.pipe.scheduler.set_timesteps(config.steps, device=self.device)
         times = retained_timesteps(self.pipe.scheduler.timesteps, config.steps, config.strength)
         clean = anchor.to(self.device, self.dtype)
@@ -166,8 +178,7 @@ class DiffusionBackend:
         latent = self.pipe.scheduler.add_noise(clean, noise, times[:1])
         target = None
         if config.method == 'guided' and config.guidance_weight > 0:
-            with torch.no_grad():
-                target = self.pipe.vae.decode(clean.float()/self.scale, return_dict=False)[0].detach()
+            target = guidance_target_tensor(target_image, self.device)
         return self._denoise(latent, times, prompt, config, target)
 
     def decode(self, latent):
@@ -182,6 +193,7 @@ class DiffusionBackend:
     def metrics(self):
         result = {'scheduler': dict(self.pipe.scheduler.config), 'timesteps': self.timesteps,
                   'guidance_loss': self.guidance_losses,
+                  'guidance_target': 'actual generated node pixel image resized globally then cropped',
                   'guidance_gradient': 'stop-gradient UNet score; differentiate x0 and original VAE'}
         if self.device.type == 'cuda':
             result.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(self.device),

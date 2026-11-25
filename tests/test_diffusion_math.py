@@ -47,3 +47,26 @@ class ActualSchedulerTests(unittest.TestCase):
             self.assertTrue(torch.allclose(predicted_clean(noisy, prediction, alpha, prediction_type), clean, atol=1e-5))
             result = scheduler.step(prediction, timestep, noisy, eta=0)
             self.assertTrue(torch.allclose(result.pred_original_sample, clean, atol=1e-5))
+
+class PixelGuidanceTargetTests(unittest.TestCase):
+    def test_rgb_target_normalization(self):
+        from PIL import Image
+        from pokemon_mosaic.diffusion import guidance_target_tensor
+        image = Image.new('RGB', (2, 1))
+        image.putdata([(0, 127, 255), (255, 0, 127)])
+        target = guidance_target_tensor(image)
+        self.assertEqual(tuple(target.shape), (1, 3, 1, 2))
+        self.assertEqual(target.dtype, torch.float32)
+        self.assertAlmostEqual(float(target[0, 0, 0, 0]), -1.)
+        self.assertAlmostEqual(float(target[0, 2, 0, 0]), 1.)
+        self.assertAlmostEqual(float(target[0, 1, 0, 0]), 127/127.5-1, places=6)
+        self.assertFalse(target.requires_grad)
+
+    def test_guided_sampler_requires_actual_pixel_target(self):
+        from pokemon_mosaic.diffusion import DiffusionBackend
+        from pokemon_mosaic.core import MosaicConfig
+        # Validation must happen before loading/using any scheduler or GPU state.
+        backend = DiffusionBackend.__new__(DiffusionBackend)
+        with self.assertRaisesRegex(ValueError, 'target_image'):
+            backend.sample_tile(torch.zeros(1, 4, 8, 8), 'charmeleon', 2,
+                                MosaicConfig(method='guided'))

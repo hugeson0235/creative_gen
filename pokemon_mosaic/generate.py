@@ -13,6 +13,7 @@ from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from PIL import Image
 
 from .core import MosaicConfig, atomic_json, file_sha256, stable_seed
 from .diffusion import DiffusionBackend, tensor_sha256
@@ -84,13 +85,18 @@ def _cached_target(backend, config, prompt, seed, adapter_hash, cache):
     return target, recipe
 
 
-def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash):
+def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_hash,
+          *, target_image=None):
     relative = f'nodes/{node_id}/tiles/{row}_{col}'
     checkpoint = Path(output)/(relative+'.pt')
     image_path = Path(output)/(relative+'.png')
     sidecar = Path(output)/(relative+'.json')
     identity = {'run_hash': run_hash, 'anchor_sha256': tensor_sha256(anchor),
                 'prompt': prompt, 'seed': seed}
+    if config.method == 'guided':
+        if target_image is None:
+            raise ValueError('Guided tile requires its actual global pixel crop')
+        identity['guidance_target_sha256'] = hashlib.sha256(target_image.convert('RGB').tobytes()).hexdigest()
     if sidecar.is_file() and checkpoint.is_file() and image_path.is_file():
         try:
             record = json.loads(sidecar.read_text())
@@ -101,7 +107,8 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
                 return clean, record, True
         except (ValueError, KeyError, RuntimeError, OSError, EOFError):
             pass
-    clean = backend.sample_tile(anchor, prompt, seed, config).detach().cpu()
+    kwargs = {'target_image': target_image} if config.method == 'guided' else {}
+    clean = backend.sample_tile(anchor, prompt, seed, config, **kwargs).detach().cpu()
     if not torch.isfinite(clean).all():
         raise FloatingPointError('Backend returned a nonfinite tile')
     image = backend.decode(clean)
@@ -113,6 +120,8 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
               'seed': seed, 'child_id': None, 'latent_sha256': tensor_sha256(clean),
               'checkpoint_sha256': file_sha256(checkpoint), 'image_sha256': file_sha256(image_path),
               'identity': identity}
+    if config.method == 'guided':
+        record['guidance_target_sha256'] = identity['guidance_target_sha256']
     atomic_json(sidecar, record)
     return clean, record, False
 
@@ -134,7 +143,8 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
         path.append(current)
         current = entries[current].get('predecessor')
     recipe = {'config': asdict(config), 'species': species, 'evolution_path': path,
-              'adapter_sha256': adapter_hash, 'generation_version': 1, 'pyramids': pyramids}
+              'adapter_sha256': adapter_hash,
+              'generation_version': 2 if config.method == 'guided' else 1, 'pyramids': pyramids}
     run_hash = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
     state_path = output/'run.json'
     if state_path.is_file() and json.loads(state_path.read_text()).get('run_hash') != run_hash:
@@ -166,14 +176,21 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
             height, width = node_anchor.shape[-2:]
             expanded = F.interpolate(node_anchor.float(), size=(height*node_grid, width*node_grid),
                                      mode='bicubic', align_corners=False)
+            target_canvas = (target.convert('RGB').resize(
+                (node_grid*config.tile_size, node_grid*config.tile_size), Image.Resampling.LANCZOS)
+                if config.method == 'guided' else None)
             may_recurse = entries[tile_species].get('predecessor') is not None
             selected = set(select_expansions(node_grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
             for row in range(node_grid):
                 for col in range(node_grid):
                     initial = expanded[:, :, row*height:(row+1)*height, col*width:(col+1)*width].contiguous()
                     tile_seed = stable_seed(config.seed, node_id, 'tile', row, col)
+                    pixel_crop = (target_canvas.crop((col*config.tile_size, row*config.tile_size,
+                                  (col+1)*config.tile_size, (row+1)*config.tile_size))
+                                  if target_canvas is not None else None)
                     clean, tile, resumed = _tile(backend, initial, species_prompt(tile_species), tile_seed,
-                                                config, output, node_id, row, col, run_hash)
+                                                config, output, node_id, row, col, run_hash,
+                                                target_image=pixel_crop)
                     resumed_tiles += int(resumed)
                     generated_tiles += int(not resumed)
                     if (row, col) in selected and created < config.max_nodes:
