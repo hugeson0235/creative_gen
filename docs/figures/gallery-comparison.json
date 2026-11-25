@@ -1,0 +1,134 @@
+{
+  "image": {
+    "file_name": "gallery-comparison.jpg",
+    "sha256": "2cd7c5fdf7c4fc34608fe9ec88f8d7f711f6cdb225b38c14adfb86195947a764"
+  },
+  "render": {
+    "columns": [
+      "generated target",
+      "bootstrap",
+      "guided"
+    ],
+    "dimensions": [
+      1136,
+      1076
+    ],
+    "panel_size": 320,
+    "species": [
+      "charizard",
+      "venusaur",
+      "blastoise"
+    ]
+  },
+  "schema_version": 1,
+  "sources": [
+    {
+      "anchor_sha256": "ec50f8ee9bc8f839afdd7e55af24e8137018fb93eed33aeb8a04db5263dfc1c2",
+      "manifest_path": "artifacts/gallery-v1/charizard/bootstrap/manifest.json",
+      "manifest_sha256": "405de2b2170b30761870162042acf82d888f031a79cd8e7e73512829ea1ee962",
+      "method": "bootstrap",
+      "preview": {
+        "path": "artifacts/gallery-v1/charizard/bootstrap/nodes/root/preview.webp",
+        "sha256": "9561bd8f78eb57ec2ca67ec3388000c69d9f4eee86c84f2bcd02f8cebb046585"
+      },
+      "run_hash": "519e26ac41a06aa1e8b92c2e457c76f2e3d69e4c8605c415bb85aa889ab28ecf",
+      "run_json_path": "artifacts/gallery-v1/charizard/bootstrap/run.json",
+      "run_json_sha256": "20c8f867b1ebc752f2bb2192b745d1e4ef71d5b7d78d0d0ac37ba8818e10ca01",
+      "species": "charizard",
+      "target": {
+        "path": "artifacts/gallery-v1/charizard/bootstrap/nodes/root/target.png",
+        "sha256": "bbec0fd3c4f4d1dd52e79f3153abb24a688ecc0532a6e0a4b99d7bbe3273daa5"
+      }
+    },
+    {
+      "anchor_sha256": "ec50f8ee9bc8f839afdd7e55af24e8137018fb93eed33aeb8a04db5263dfc1c2",
+      "manifest_path": "artifacts/gallery-v1/charizard/guided/manifest.json",
+      "manifest_sha256": "5d94aff20e3c41a60eb0df09db27c5428bda341ad7cbe966fd48f80d0c0b1111",
+      "method": "guided",
+      "preview": {
+        "path": "artifacts/gallery-v1/charizard/guided/nodes/root/preview.webp",
+        "sha256": "7446da09f5836d431477f6e86bdee221eb52e8b04b214d34fe9c593847b98276"
+      },
+      "run_hash": "e6a748ce8b4ec9c79ec093ad8b414771431680e29ed0a9041917288b3a7f6da8",
+      "run_json_path": "artifacts/gallery-v1/charizard/guided/run.json",
+      "run_json_sha256": "ac2eef7136b415ec8a3b7117c5d4108628bfaa1ab0689116de71d560f562d77c",
+      "species": "charizard",
+      "target": {
+        "path": "artifacts/gallery-v1/charizard/guided/nodes/root/target.png",
+        "sha256": "bbec0fd3c4f4d1dd52e79f3153abb24a688ecc0532a6e0a4b99d7bbe3273daa5"
+      }
+    },
+    {
+      "anchor_sha256": "42452e6c9ea20e8d5f27b98b7b6f2d870595fd043db877b53d95c7d9461b7d57",
+      "manifest_path": "artifacts/gallery-v1/venusaur/bootstrap/manifest.json",
+      "manifest_sha256": "a003b1044bbae4780cc1aa4c86790f33239d9988d8b34f5b1bd1bef0e289668a",
+      "method": "bootstrap",
+      "preview": {
+        "path": "artifacts/gallery-v1/venusaur/bootstrap/nodes/root/preview.webp",
+        "sha256": "aad96f8b51e2d4c4c6c74957ae6322e97575fd3a9db7ef664898c145a5f9c897"
+      },
+      "run_hash": "d49715cc30451531160e90e4712ad6b3d58137e8a6a8f314252edb06369bd280",
+      "run_json_path": "artifacts/gallery-v1/venusaur/bootstrap/run.json",
+      "run_json_sha256": "3007a34350bcb2475eab4424774eceb79b80e5f3c662b584f715f3993d858434",
+      "species": "venusaur",
+      "target": {
+        "path": "artifacts/gallery-v1/venusaur/bootstrap/nodes/root/target.png",
+        "sha256": "cbe9ac9af672a1f0f1d6367772f23879bf0369a7aae73f13eee5b1dc3952d929"
+      }
+    },
+    {
+      "anchor_sha256": "42452e6c9ea20e8d5f27b98b7b6f2d870595fd043db877b53d95c7d9461b7d57",
+      "manifest_path": "artifacts/gallery-v1/venusaur/guided/manifest.json",
+      "manifest_sha256": "d6942fca018b118097d5baba237ac32cbeb7fb7f642e6f2c828d01402535c416",
+      "method": "guided",
+      "preview": {
+        "path": "artifacts/gallery-v1/venusaur/guided/nodes/root/preview.webp",
+        "sha256": "429de627947d5fa2d2e0619ef334990bdd36084d448768bc47e2e3b4c7c4d728"
+      },
+      "run_hash": "08b6212b7e5bbc4c867c678d7b9ad97fa8af4e830c4df84dc9ac24e5c80cb95a",
+      "run_json_path": "artifacts/gallery-v1/venusaur/guided/run.json",
+      "run_json_sha256": "1de3f555a70c392c78707c82f0d8da4cace9495397333beff39ef7d5e36c5381",
+      "species": "venusaur",
+      "target": {
+        "path": "artifacts/gallery-v1/venusaur/guided/nodes/root/target.png",
+        "sha256": "cbe9ac9af672a1f0f1d6367772f23879bf0369a7aae73f13eee5b1dc3952d929"
+      }
+    },
+    {
+      "anchor_sha256": "a67e5c346b037fc0cac7445f3603e3e39dc79f781137333500d2d7f04725cde3",
+      "manifest_path": "artifacts/gallery-v1/blastoise/bootstrap/manifest.json",
+      "manifest_sha256": "0339234931b533476943bd0abcaacbcbeb5eb65170f52e202557538c8fc6576e",
+      "method": "bootstrap",
+      "preview": {
+        "path": "artifacts/gallery-v1/blastoise/bootstrap/nodes/root/preview.webp",
+        "sha256": "7447c36423c2202b0713e3f71aed9fb4659d690a21d9994bf4db17199a7dfd53"
+      },
+      "run_hash": "bca3332d3a1324aac8bd9b3f52602b3fa8fa6dc1bebe7dbfa332a1a7478473ff",
+      "run_json_path": "artifacts/gallery-v1/blastoise/bootstrap/run.json",
+      "run_json_sha256": "265bea17db6f105bdb8c1b05c0ddae00fb73a5d17d065bf93167d88cda619fd1",
+      "species": "blastoise",
+      "target": {
+        "path": "artifacts/gallery-v1/blastoise/bootstrap/nodes/root/target.png",
+        "sha256": "64b72c29ddb5593c4ac7b3b824b544cdf6081f2ec82744f0d4e2eafbc8b8becb"
+      }
+    },
+    {
+      "anchor_sha256": "a67e5c346b037fc0cac7445f3603e3e39dc79f781137333500d2d7f04725cde3",
+      "manifest_path": "artifacts/gallery-v1/blastoise/guided/manifest.json",
+      "manifest_sha256": "7762bf75aab1119ece0e47d15b7375343a92b9ed853a59345519d153d7537f8b",
+      "method": "guided",
+      "preview": {
+        "path": "artifacts/gallery-v1/blastoise/guided/nodes/root/preview.webp",
+        "sha256": "5ad3f75bd90e59b7bab9616df246926127cfb3626d6a13e9b9b878692d4cd623"
+      },
+      "run_hash": "6a49e658ced72d8bb7fb1e795eb5135c476e458c4e85352a0a5c3c9ed990e454",
+      "run_json_path": "artifacts/gallery-v1/blastoise/guided/run.json",
+      "run_json_sha256": "534be9aea8ddb897774f320f578490eb15423bd36210fd6abf0b4da2808369f8",
+      "species": "blastoise",
+      "target": {
+        "path": "artifacts/gallery-v1/blastoise/guided/nodes/root/target.png",
+        "sha256": "64b72c29ddb5593c4ac7b3b824b544cdf6081f2ec82744f0d4e2eafbc8b8becb"
+      }
+    }
+  ]
+}

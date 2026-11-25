@@ -1,7 +1,7 @@
 # Recursive Pokémon Photomosaics
 
 Date: 2026-11-25 (KST)
-Status: Approved by user; implementation and validation in progress.
+Status: Implemented, verified on the GPU, and privately published.
 
 ## Intent and confirmed behavior
 

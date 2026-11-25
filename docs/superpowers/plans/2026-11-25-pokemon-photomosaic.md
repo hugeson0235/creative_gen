@@ -1,6 +1,6 @@
 # Pokémon Photomosaic Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Train a Pokémon LoRA, generate sparse recursive mosaics with two methods, and deliver an explorable Pokédex website.
 
@@ -75,7 +75,7 @@
 - [x] Implement scheduler-correct noising/denoising and stabilized low-frequency gradient guidance; reject nonfinite updates.
 - [x] Implement node-local atomic resume, per-tile latent storage, generated child-anchor reuse, CPU assembly and image-pyramid export.
 - [x] Run a real 2-by-2 root plus child for each method and profile peak VRAM.
-- [ ] Generate the starter gallery for both methods, inspect actual images, and export catalog entries with `{species,method,manifest,preview}` under `gallery`.
+- [x] Generate the starter gallery for both methods, inspect actual images, and export catalog entries with `{species,method,manifest,preview}` under `gallery`.
 - [x] Commit source/tests and small run metadata, excluding heavy checkpoints.
 
 ### Task 5: Pokédex viewer (independent agent)
@@ -97,10 +97,10 @@
 **Interfaces:** build script copies only generated gallery assets/catalogs into `web/dist/data`, never training images/model weights. README supplies environment, download/training, both-method generation, recursion controls, local serving and gallery extension commands.
 
 - [x] Test that export staging rejects missing assets and excludes checkpoint/training data.
-- [ ] Run the complete test suite, artifact/manifest validation and actual GPU-memory checks; independently review code for defects.
-- [ ] Write factual training/generation results and unresolved quality/licensing/QA limitations; cite papers, code, checkpoints, dataset and PokeAPI.
-- [ ] Follow Sites source synchronization/packaging and private publication; verify the native deployment result and attach/open the returned URL.
-- [ ] Commit final reviewed source and provide the real site URL, trained adapter location, and concise validation evidence.
+- [x] Run the complete test suite, artifact/manifest validation and actual GPU-memory checks; independently review code for defects.
+- [x] Write factual training/generation results and unresolved quality/licensing/QA limitations; cite papers, code, checkpoints, dataset and PokeAPI.
+- [x] Follow Sites source synchronization/packaging and private publication; verify the native deployment result and attach/open the returned URL.
+- [x] Commit final reviewed source and provide the real site URL, trained adapter location, and concise validation evidence.
 
 ## Execution
 
