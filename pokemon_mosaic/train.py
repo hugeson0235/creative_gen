@@ -42,6 +42,14 @@ class TrainingConfig:
 def training_identity(config: TrainingConfig, metadata: Path) -> str:
     config.validate()
     value = {"config": asdict(config), "metadata_sha256": file_sha256(metadata), "model": MODEL_ID, "revision": MODEL_REVISION}
+    records = [json.loads(line) for line in metadata.read_text().splitlines() if line.strip()]
+    if any("file_name" in row for row in records):
+        rows = load_training_rows(metadata)
+        # Prepared datasets already bind image bytes through their validated
+        # prepared_sha256 fields inside the metadata hash. Local manifests
+        # without those fields need an explicit image-hash identity component.
+        if any(not row.get("prepared_sha256") for row in rows):
+            value["image_sha256"] = [row["verified_sha256"] for row in rows]
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
@@ -57,10 +65,20 @@ def load_training_rows(metadata: Path) -> list[dict]:
             raise ValueError(f"Invalid training image path: {row['file_name']}")
         if not isinstance(row.get("text"), str) or not row["text"].strip():
             raise ValueError("Training image must have a nonempty text caption")
-        rows.append({**row, "image_path": str(image)})
+        actual_hash = file_sha256(image)
+        if row.get("prepared_sha256") and row["prepared_sha256"] != actual_hash:
+            raise ValueError(f"Prepared image hash mismatch: {row['file_name']}")
+        rows.append({**row, "image_path": str(image), "verified_sha256": actual_hash})
     if not rows:
         raise ValueError("Training dataset is empty")
     return rows
+
+
+def validate_adapter_update(delta: float, *, completed_before: int, requested_steps: int):
+    if not math.isfinite(delta) or delta < 0:
+        raise RuntimeError("Adapter weights contain an invalid change")
+    if delta == 0 and completed_before < requested_steps:
+        raise RuntimeError("Training did not change the adapter weights")
 
 
 def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None = None) -> dict:
@@ -140,11 +158,14 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
         torch.cuda.set_rng_state(state["cuda_rng"])
         rng.setstate(state["python_rng"])
         first_step = state["step"]
+        if not isinstance(first_step, int) or not 0 <= first_step <= config.steps:
+            raise ValueError("Resume checkpoint step is outside the requested training run")
     initial = {key: value.detach().float().cpu().clone() for key, value in get_peft_model_state_dict(unet).items()}
     record = {
         "schema_version": 1, "status": "training", "identity": identity,
         "model": MODEL_ID, "revision": MODEL_REVISION, "config": asdict(config),
         "dataset_metadata_sha256": file_sha256(metadata),
+        "verified_training_image_sha256": [row["verified_sha256"] for row in rows],
         "dataset_provenance_sha256": file_sha256(Path(data) / "provenance.json") if (Path(data) / "provenance.json").exists() else None,
         "training_images": len(rows), "cached_variants": len(cached),
         "species": sorted({row.get("species", "unknown") for row in rows}),
@@ -203,10 +224,9 @@ def train(data: Path, output: Path, config: TrainingConfig, resume: Path | None 
                 save(step, output / f"checkpoint-{step:05d}", include_state=True)
     save(config.steps, output, include_state=False)
     changed = sum(float((value.detach().float().cpu() - initial[key]).square().sum()) for key, value in get_peft_model_state_dict(unet).items())
-    record.update(status="complete", completed_steps=config.steps, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
+    validate_adapter_update(changed, completed_before=first_step, requested_steps=config.steps)
+    record.update(status="complete", completed_steps=config.steps, continued_from_step=first_step, elapsed_seconds=time.monotonic() - start_time, peak_allocated_bytes=torch.cuda.max_memory_allocated(), peak_reserved_bytes=torch.cuda.max_memory_reserved(), adapter_delta_squared_norm=changed, adapter_sha256=file_sha256(output / "pytorch_lora_weights.safetensors"))
     atomic_json(output / "training.json", record)
-    if changed == 0:
-        raise RuntimeError("Training did not change the adapter weights")
     print(json.dumps({"output": str(output), "adapter_sha256": record["adapter_sha256"], "elapsed_seconds": record["elapsed_seconds"]}), flush=True)
     return record
 

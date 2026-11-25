@@ -157,18 +157,19 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
         node_directory = output/'nodes'/node_id
         _save_tensor(node_directory/'anchor.pt', node_anchor)
         target = backend.decode(node_anchor)
+        node_grid = config.grid if parent_id is None else (config.child_grid or config.grid)
         node = {'id': node_id, 'species': node_species, 'tile_species': tile_species,
                 'parent_id': parent_id, 'parent_tile': parent_tile,
                 'anchor_sha256': tensor_sha256(node_anchor), 'anchor': f'nodes/{node_id}/anchor.pt',
-                'grid': config.grid if tile_species else 1, 'tiles': [], 'selected_tiles': []}
+                'grid': node_grid if tile_species else 1, 'tiles': [], 'selected_tiles': []}
         if tile_species:
             height, width = node_anchor.shape[-2:]
-            expanded = F.interpolate(node_anchor.float(), size=(height*config.grid, width*config.grid),
+            expanded = F.interpolate(node_anchor.float(), size=(height*node_grid, width*node_grid),
                                      mode='bicubic', align_corners=False)
             may_recurse = entries[tile_species].get('predecessor') is not None
-            selected = set(select_expansions(config.grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
-            for row in range(config.grid):
-                for col in range(config.grid):
+            selected = set(select_expansions(node_grid, config.expansion_fraction, config.seed, node_id)) if may_recurse else set()
+            for row in range(node_grid):
+                for col in range(node_grid):
                     initial = expanded[:, :, row*height:(row+1)*height, col*width:(col+1)*width].contiguous()
                     tile_seed = stable_seed(config.seed, node_id, 'tile', row, col)
                     clean, tile, resumed = _tile(backend, initial, species_prompt(tile_species), tile_seed,
@@ -204,6 +205,7 @@ def main():
     parser.add_argument('--catalog', type=Path, default=Path('data/catalog.json'))
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--grid', type=int, default=4)
+    parser.add_argument('--child-grid', type=int, default=None)
     parser.add_argument('--steps', type=int, default=30)
     parser.add_argument('--tile-size', type=int, default=512)
     parser.add_argument('--strength', type=float, default=.65)
@@ -216,7 +218,7 @@ def main():
     parser.add_argument('--no-pyramids', action='store_true')
     args = parser.parse_args()
     config = MosaicConfig(**{key: getattr(args, key) for key in (
-        'method','seed','grid','steps','tile_size','strength','guidance',
+        'method','seed','grid','child_grid','steps','tile_size','strength','guidance',
         'expansion_fraction','max_nodes','guidance_weight','guidance_steps')})
     manifest = generate_mosaic(config, args.species, json.loads(args.catalog.read_text()),
                                args.adapter, args.output, target_cache=args.target_cache,

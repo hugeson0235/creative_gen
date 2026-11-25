@@ -48,3 +48,38 @@ class GalleryTests(unittest.TestCase):
             (root / "secret.png").write_bytes(b"private")
             with self.assertRaises(ValueError):
                 stage_gallery({"species": []}, [run], root / "site")
+
+    def test_rejects_traversal_that_reenters_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = self.fixture(root)
+            # Source resolves back into run, but using this raw spelling as a
+            # destination would climb out of the temporary staging directory.
+            relative = "../" * len(run.resolve().parts) + str((run / "preview.webp").resolve()).lstrip("/")
+            path = run / "manifest.json"
+            manifest = json.loads(path.read_text())
+            manifest["nodes"]["root"]["target"] = relative
+            path.write_text(json.dumps(manifest))
+            with self.assertRaises(ValueError):
+                stage_gallery({"species": []}, [run], root / "site")
+
+    def test_web_export_uses_native_webp_tiles_and_omits_redundant_full_canvas(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run = self.fixture(root)
+            Image.new("RGB", (16, 16), "red").save(run / "tile.png")
+            Image.new("RGB", (16, 16), "blue").save(run / "full.png")
+            path = run / "manifest.json"
+            manifest = json.loads(path.read_text())
+            manifest["nodes"]["root"].update(mosaic="full.png", tiles=[{"row": 0, "col": 0, "image": "tile.png", "child_id": None}])
+            path.write_text(json.dumps(manifest))
+            stage_gallery({"species": []}, [run], root / "site", optimize=True)
+            directory = root / "site/gallery/charizard/bootstrap"
+            public = json.loads((directory / "manifest.json").read_text())
+            node = public["nodes"]["root"]
+            self.assertEqual(node["mosaic"], node["preview"])
+            self.assertFalse((directory / "full.png").exists())
+            self.assertFalse((directory / "tile.png").exists())
+            with Image.open(directory / node["tiles"][0]["image"]) as tile:
+                self.assertEqual(tile.size, (16, 16))

@@ -1,0 +1,104 @@
+# Evolution Atlas
+
+A Pokémon photomosaic generator and an interactive Pokédex. A Charizard is made of Charmeleon tiles; selected tiles open into Charmeleon mosaics made of Charmander. The same sparse-tree format supports other evolution paths and branches.
+
+Two generation methods share one self-trained LoRA and the same generated global target:
+
+- **Bootstrapped:** upsample a generated clean latent, apply DDIM scheduler noise, then independently denoise predecessor-species tiles.
+- **Guided:** add bounded, low-frequency image-space guidance during early tile denoising. Gradients pass through the clean-latent conversion and original VAE; the UNet score is stopped to bound memory. This is an approximation, not an exact reproduction of either guidance paper.
+
+The browser reads exported images. It does not run diffusion or call a commercial model API.
+
+## Setup
+
+Use Python 3.10+ and an NVIDIA CUDA GPU. The tested host has a 20-GB GRID A100D-20C; PyTorch 2.5.1 uses CUDA 12.4. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
+
+```bash
+bash scripts/setup.sh
+```
+
+The complete tested dependency set is in `requirements.lock`; direct dependencies are in `requirements.txt`. Model weights are downloaded by Hugging Face if they are not already cached. The exact base is `Manojb/stable-diffusion-2-base` at revision `64bf7b4f10eee35494b38d55c06c0c78cf8b44d0`. No pretrained Pokémon LoRA, ControlNet, refiner, or learned upscaler is loaded. SDXL is a possible future backend, not an implemented/tested training option here.
+
+## Data and training
+
+```bash
+.venv/bin/python -m pokemon_mosaic.data --output data/pokemon --starters
+.venv/bin/python -m pokemon_mosaic.evolution --output data/catalog.json --workers 8
+.venv/bin/python -m pokemon_mosaic.train \
+  --data data/pokemon --output models/pokemon-starters \
+  --steps 600 --checkpoint-every 100 --seed 2026
+```
+
+The dataset command pins `not-lain/pokemon` revision `412f75080a8d685d318fea706172009fbc9a7e75`, downloads its 898 labelled images, and selects the nine starter stages for this pilot. It writes source/prepared-image hashes, the dataset card, deterministic captions, and `provenance.json`. The selected species each have **one** source image. Horizontal flips are augmentation, not independent validation. This pilot does not establish robust generation for every Pokémon.
+
+**Dataset provenance:** the repository declares CC0-1.0, but does not document original-artwork permissions or synthetic-image history. The implementation records those facts separately and does not certify course licensing compliance. The withdrawn Lambda Pokémon dataset is not used. A local dataset with documented image permissions can replace this source; see `python -m pokemon_mosaic.data --help`.
+
+The trainer freezes the original UNet weights, text encoder, and VAE. It trains a rank-8 UNet adapter with 1,659,904 parameters and saves standard `pytorch_lora_weights.safetensors`, `training.json`, incremental `loss.jsonl`, and periodic optimizer/RNG checkpoints. Do not reuse an output directory for a different training recipe. Resume a matching checkpoint with `--resume models/pokemon-starters/checkpoint-00100/state.pt`; keep the same original configuration, including total step count.
+
+Only the newly trained adapter is an inference dependency. **Training images never serve as inference targets or tile references.**
+
+## Generate mosaics
+
+```bash
+.venv/bin/python -m pokemon_mosaic.generate \
+  --species charizard --method bootstrap \
+  --adapter models/pokemon-starters --output artifacts/charizard/bootstrap \
+  --catalog data/catalog.json --grid 4 --tile-size 512 --steps 30 \
+  --seed 42 --strength 0.65 --expansion-fraction 0.125 --max-nodes 3
+
+.venv/bin/python -m pokemon_mosaic.generate \
+  --species charizard --method guided \
+  --adapter models/pokemon-starters --output artifacts/charizard/guided \
+  --catalog data/catalog.json --grid 4 --tile-size 512 --steps 30 \
+  --seed 42 --strength 0.65 --expansion-fraction 0.125 --max-nodes 3 \
+  --guidance-weight 0.5 --guidance-steps 5
+```
+
+Use the same parent output directory, seed, steps, guidance scale, and tile size to share the exact generated root target between methods. A 4×4 grid gives a 2048×2048 mosaic. The default expansion fraction selects two of its sixteen tiles; `max-nodes 3` permits the root and two children. Children inherit their parent tile's exact clean latent and use the next earlier species. A base-stage species stops recursion. Larger grids and node budgets increase compute and storage.
+
+`strength` controls retained DDIM timesteps, not a FLUX interpolation coefficient. Lower values favor overall structure; higher values give tile identity more freedom. Gradient strength and scheduling also affect this tradeoff. Inspect the actual global image and individual tiles; low reconstruction error alone does not prove Pokémon recognition.
+
+The generator writes atomic per-tile image/latent checkpoints and checks their hashes before resume. Run the identical command to resume; changed configuration or adapter weights require a new output directory. `manifest.json` records the configuration, root recipe, seeds, hashes, selected children, metrics, scheduler, runtime, and GPU allocator peaks.
+
+The delivered gallery uses an 8×8 outer grid and 4×4 nested grids (`--grid 8 --child-grid 4`), two selected child nodes, guidance weight 2 and eight guided steps. Each run has 96 generated tiles. Reproduce all six delivered recipes with:
+
+```bash
+.venv/bin/python scripts/generate_gallery.py
+```
+
+The script emits progress heartbeats and resumes interrupted jobs. Repeat individual commands for `venusaur` and `blastoise` to build a custom starter gallery. Additional catalog species can be generated with the same CLI, but untrained species quality is not guaranteed. Kanto metadata includes earlier ancestors needed for correct paths, such as Pichu. Form labels in the training source are not silently treated as species IDs.
+
+## Build and view the Pokédex
+
+```bash
+.venv/bin/python -m pokemon_mosaic.gallery \
+  --catalog data/catalog.json \
+  --runs artifacts/charizard/bootstrap artifacts/charizard/guided \
+         artifacts/venusaur/bootstrap artifacts/venusaur/guided \
+         artifacts/blastoise/bootstrap artifacts/blastoise/guided \
+  --output web/dist/data
+python3 -m http.server 3000 --directory web/dist
+```
+
+Open `http://localhost:3000`. Use search/species selection, the method switch, drag/pinch/wheel zoom, fit/reset controls, expandable tile selection, and parent/breadcrumb navigation. The keyboard tile selector exposes recursive entry without requiring pointer precision. Catalog species without generated assets are explicitly unavailable rather than displaying fabricated results.
+
+Gallery staging validates every referenced asset and copies only generated visual files and public metadata. Its default web export uses quality-95 WebP native tiles and a preview, omitting duplicate full canvases and pyramids; original lossless PNGs/pyramids remain in the generation artifacts. Use `--lossless` to stage those originals as well. Latent checkpoints, model weights, training images, and unrelated source files are excluded. Node-local pyramids avoid building an exponentially large recursive bitmap.
+
+The private Site is configured in `web/.openai/hosting.json`; the Sites workflow manages its source repository and publication. This is a static gallery, not a live GPU generation service.
+
+## Verification
+
+```bash
+.venv/bin/python -m unittest discover -s tests
+node --test web/tests/viewer.test.mjs
+```
+
+Python tests cover configuration/seeds, source and prepared-data boundaries, branching ancestry, actual DDIM math for epsilon and velocity prediction, sparse recursion, exact child-anchor reuse, resume invalidation, and public asset staging. Node tests cover viewport transforms, hit testing, navigation, malformed manifests, and stale renderer loads/errors. Real GPU smoke runs and training records live under `runs/` and `models/`; generated gallery run metrics live alongside each manifest. Browser QA uses Playwright as a development-only dependency (`requirements-dev.txt`); install its Chromium build with `.venv/bin/playwright install chromium` and run `.venv/bin/python scripts/browser_check.py --require-six` against the local server.
+
+Results, actual sample counts, memory measurements, and limitations are recorded in `docs/RESULTS.md`. Reproduction is scoped to the pinned environment; bitwise equivalence across different GPUs/backends is not promised.
+
+## Attribution and AI assistance
+
+See [CITATIONS.md](CITATIONS.md) for papers, source code, weights, dataset, and metadata sources. Codex assisted with code and text prompts. No LLM/VLM API is called inside the training or generation pipeline, and no LLM-produced image or layout is used as an inference reference.
+
+Pokémon names and characters belong to their respective rights holders. This research prototype is not affiliated with or endorsed by them.

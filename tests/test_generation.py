@@ -85,3 +85,16 @@ class GenerationTests(unittest.TestCase):
         self.adapter.write_bytes(b'different-trained-weights')
         with self.assertRaises(ValueError):
             self.run_generation(FakeBackend())
+
+    def test_child_grid_changes_only_descendant_tile_count_and_bounds(self):
+        config = replace(self.config, grid=4, child_grid=2, expansion_fraction=.0625)
+        backend = FakeBackend()
+        manifest = self.run_generation(backend, 'different-grids', config)
+        root = manifest['nodes']['root']
+        child = next(node for node in manifest['nodes'].values() if node['parent_id'])
+        self.assertEqual((root['grid'], root['width'], root['height']), (4, 256, 256))
+        self.assertEqual((child['grid'], child['width'], child['height']), (2, 128, 128))
+        self.assertEqual((len(root['tiles']), len(child['tiles'])), (16, 4))
+        self.assertEqual(backend.tiles, 20)
+        parent_tile = next(tile for tile in root['tiles'] if tile['child_id'])
+        self.assertEqual(child['anchor_sha256'], parent_tile['latent_sha256'])

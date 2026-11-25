@@ -49,6 +49,7 @@ class MosaicConfig:
     guidance: float = 7.5
     strength: float = 0.65
     grid: int = 4
+    child_grid: int | None = None
     tile_size: int = 512
     expansion_fraction: float = 0.125
     max_nodes: int = 3
@@ -63,6 +64,8 @@ class MosaicConfig:
             raise ValueError("method must be bootstrap or guided")
         if not isinstance(self.grid, int) or not 1 <= self.grid <= 32:
             raise ValueError("grid must be an integer between 1 and 32")
+        if self.child_grid is not None and (not isinstance(self.child_grid, int) or not 1 <= self.child_grid <= 32):
+            raise ValueError("child_grid must be an integer between 1 and 32, or None")
         if not isinstance(self.tile_size, int) or self.tile_size < 64 or self.tile_size % 8:
             raise ValueError("tile_size must be at least 64 and divisible by eight")
         if not isinstance(self.steps, int) or not 2 <= self.steps <= 1000:

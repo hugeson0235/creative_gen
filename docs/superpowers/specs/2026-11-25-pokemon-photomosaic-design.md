@@ -1,7 +1,7 @@
 # Recursive Pokémon Photomosaics
 
 Date: 2026-11-25 (KST)
-Status: Design for user review; implementation has not started.
+Status: Approved by user; implementation and validation in progress.
 
 ## Intent and confirmed behavior
 
@@ -44,7 +44,7 @@ Generate each evolved-species root from a prompt and seed using the base plus th
 
 Use a DDIM scheduler constructed from the checkpoint configuration, preserving its beta schedule and prediction type. Re-noise using `scheduler.add_noise`, corresponding to `sqrt(alpha_bar_t) * clean_latent + sqrt(1-alpha_bar_t) * noise`. Do not copy PhotoQuilt's FLUX flow-matching interpolation or canvas timestep-shift heuristic into SD2.
 
-Use one model and process tiles sequentially. Enlarge the root latent with a fixed interpolation method on CPU, then crop it into a regular grid. An initial 4-by-4 grid of 512-pixel tiles yields a 2048-pixel mosaic. The grid size and resolution are configuration values, not hard-coded limits. Each tile is denoised with the immediately preceding species' prompt.
+Use one model and process tiles sequentially. Enlarge the root latent with a fixed interpolation method on CPU, then crop it into a regular grid. An initial 4-by-4 pilot grid of 512-pixel tiles yields a 2048-pixel mosaic. Visual QA led to an 8-by-8 outer grid (4096 pixels), with 4-by-4 descendant grids (2048 pixels), for the delivered gallery. The grid size and resolution are configuration values, not hard-coded limits. Each tile is denoised with the immediately preceding species' prompt.
 
 The gradient-guided variant adds a Gaussian-pyramid/color loss between the decoded clean prediction and its target crop during selected early denoising steps. Freeze all inference parameters, differentiate with respect to the noisy tile latent, stabilize the step size, and bound updates. It must support epsilon and velocity prediction correctly. Guidance strength and timing are recorded, configurable experimental settings. This is a simplified structure-guidance adaptation; do not claim every SLIC/quantile feature of the Doyle–Mould paper is reproduced.
 

@@ -17,6 +17,12 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(MosaicConfig().fingerprint(), MosaicConfig().fingerprint())
         self.assertNotEqual(MosaicConfig().fingerprint(), MosaicConfig(strength=0.8).fingerprint())
 
+    def test_child_grid_is_validated_and_changes_the_recipe(self):
+        self.assertNotEqual(MosaicConfig().fingerprint(), MosaicConfig(child_grid=2).fingerprint())
+        for size in [0, -1, 1.5, 33]:
+            with self.subTest(size=size), self.assertRaises(ValueError):
+                MosaicConfig(child_grid=size).validate()
+
     def test_invalid_generation_is_rejected(self):
         for kwargs in [{"grid": 0}, {"strength": 0}, {"strength": 1.1}, {"expansion_fraction": -1}, {"expansion_fraction": 1.1}, {"max_nodes": 0}, {"tile_size": 513}, {"method": "unknown"}]:
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
