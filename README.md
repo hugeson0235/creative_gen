@@ -13,7 +13,7 @@ The browser reads exported images. It does not run diffusion or call a commercia
 
 The v2 workflow covers Charizard, Venusaur, Blastoise, Alakazam, Gengar and Dragonite, including both earlier stages in each line. Generated images use captioned plain backgrounds selected to contrast with the character; website colors are unchanged. [Data preparation](docs/DATA-v2.md) records the 54 source depictions, 324 background composites and 648 cached flip variants separately.
 
-After setup, train the initial 600-step adapter using the original starter baseline instructions below, then run these continuation commands in a fresh checkout. The research bundle supplies trained adapters and records already; skip training there, or choose new output directories and a new hash-bound recipe for retraining.
+For exact release inputs, extract `deliverables/gallery-v2-research.zip`: it supplies the selected 6,300-update adapter, both warm-start ancestors and immutable evidence metadata. The commands below describe the training stages used. For a fresh retraining run, first train the original 600-step adapter using the baseline instructions below, then use these continuations. Choose new output directories and record new hashes in a new release recipe; training again does not recreate archived timings or guarantee byte-identical weights.
 
 ```bash
 .venv/bin/python -m pokemon_mosaic.evolution --output data/catalog.json --max-species 151
@@ -47,7 +47,7 @@ python3 -m http.server 3000 --directory web/dist
 .venv/bin/python -m pokemon_mosaic.release bundle --recipe recipes/gallery-v2.json
 ```
 
-Generation is sequential by default. `--parallel-methods` prewarms shared targets and permits at most one bootstrap job and one guided job; use it only after measuring available GPU memory. Re-running generation repairs missing/corrupt assets for the identical recipe and rejects changed identities. The v2 bundle contains the selected and initial adapters, metadata, verification, comparison figure and source; original training images, base weights, optimizer states and full gallery pixels are excluded. It preserves the original `deliverables/research.zip`.
+Generation is sequential by default. `--parallel-methods` prewarms shared targets and permits at most one bootstrap job and one guided job; use it only after measuring available GPU memory. Re-running generation repairs missing/corrupt assets for the identical recipe and rejects changed identities. The v2 bundle contains the selected adapter and both warm-start ancestors, metadata, verification, comparison figure and source; original training images, base weights, optimizer states and full gallery pixels are excluded. It preserves the original `deliverables/research.zip`.
 
 ## Setup
 
@@ -137,7 +137,7 @@ node --test web/tests/viewer.test.mjs
 
 Python tests cover configuration/seeds, source and prepared-data boundaries, branching ancestry, actual DDIM math for epsilon and velocity prediction, sparse recursion, exact child-anchor reuse, resume invalidation, and public asset staging. Node tests cover viewport transforms, hit testing, navigation, malformed manifests, and stale renderer loads/errors. Real GPU smoke runs and training records live under `runs/` and `models/`; generated gallery run metrics live alongside each manifest. Browser QA uses Playwright as a development-only dependency (`requirements-dev.txt`); install it with `uv pip install --python .venv/bin/python -r requirements-dev.txt`, install its Chromium build with `.venv/bin/playwright install chromium` and run `.venv/bin/python scripts/browser_check.py --require-six` against the local server.
 
-Results, actual sample counts, memory measurements, and limitations are recorded in `docs/RESULTS.md`. Reproduction is scoped to the pinned environment; bitwise equivalence across different GPUs/backends is not promised.
+Expanded training, sample counts, memory measurements and limitations are recorded in [v2 results](docs/RESULTS-v2.md); [v1 results](docs/RESULTS.md) preserve the original release. Reproduction is scoped to the pinned environment. Guided samples can vary numerically between separate invocations; recipe identities and recorded asset hashes establish release provenance without a bitwise regeneration guarantee.
 
 ## Attribution and AI assistance
 
