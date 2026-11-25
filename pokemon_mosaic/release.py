@@ -56,6 +56,7 @@ V3_BUNDLE_SOURCES = (
     'scripts/pilot_contextual.py','scripts/assess_contextual_panels.py','scripts/monitor_gpu.py',
     'scripts/profile_batching.py',
     'recipes/checkpoint-panel-v3.json','recipes/background-sources-v3.json',
+    'recipes/root-candidates-v3.json',
     'tests/test_contextual.py','tests/test_data_v3.py',
     'tests/test_training_foreground.py','tests/test_release_lineage.py','tests/test_release_pyramids.py',
     'tests/test_batching.py',
