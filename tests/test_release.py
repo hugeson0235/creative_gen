@@ -65,6 +65,35 @@ def bundle_evidence_fixture(release,staged):
     return qa,record
 
 
+def ancestor_fixture(root,recipe):
+    data=json.loads(recipe.read_text())
+    ancestor_adapter=root/'models/base-600/adapter.safetensors'; ancestor_adapter.parent.mkdir()
+    ancestor_adapter.write_bytes(b'original 600-step own weights')
+    ancestor={'status':'complete','identity':'baseline-600','model':MODEL_ID,'revision':MODEL_REVISION,
+        'config':{'rank':8,'steps':600},'completed_steps':600,'adapter_sha256':file_sha256(ancestor_adapter)}
+    ancestor_record=ancestor_adapter.parent/'training.json'; ancestor_record.write_text(json.dumps(ancestor))
+    (ancestor_adapter.parent/'loss.jsonl').write_text('{"step":600,"loss":0.1}\n')
+    initial_adapter=root/'models/parent-4500/adapter.safetensors'; initial_adapter.parent.mkdir()
+    initial_adapter.write_bytes(b'continued 4500-step own weights')
+    initial={'status':'complete','identity':'parent-4500','model':MODEL_ID,'revision':MODEL_REVISION,
+        'config':{'rank':8,'steps':3900},'completed_steps':3900,'cumulative_steps':4500,
+        'adapter_sha256':file_sha256(initial_adapter),'initialization':{
+            'adapter_sha256':ancestor['adapter_sha256'],'training_identity':ancestor['identity'],
+            'model':MODEL_ID,'revision':MODEL_REVISION,'rank':8,'completed_steps':600,'cumulative_steps':600}}
+    initial_record=initial_adapter.parent/'training.json'; initial_record.write_text(json.dumps(initial))
+    selected_path=root/data['training_record']; selected=json.loads(selected_path.read_text())
+    selected.update(completed_steps=1800,cumulative_steps=6300,initialization={
+        'adapter_sha256':initial['adapter_sha256'],'training_identity':initial['identity'],
+        'model':MODEL_ID,'revision':MODEL_REVISION,'rank':8,'completed_steps':3900,'cumulative_steps':4500})
+    selected['config']['steps']=1800; selected_path.write_text(json.dumps(selected))
+    data['training_record_sha256']=file_sha256(selected_path)
+    for key,path in [('initial_adapter',initial_adapter),('initial_training_record',initial_record),
+                     ('ancestor_adapter',ancestor_adapter),('ancestor_training_record',ancestor_record)]:
+        data[key]=path.relative_to(root).as_posix(); data[key+'_sha256']=file_sha256(path)
+    recipe.write_text(json.dumps(data))
+    return data,ancestor_record,initial_record
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.temporary=tempfile.TemporaryDirectory(); self.root=Path(self.temporary.name)
@@ -196,6 +225,44 @@ class ReleaseTests(unittest.TestCase):
         (release.path('site_output')/'.generated-gallery').write_text('unrecognized directory owner\n')
         with self.assertRaisesRegex(ValueError,'ownership marker'):
             bundle_release(release)
+    def test_optional_ancestor_sources_are_bound_and_packaged(self):
+        data,ancestor_path,_=ancestor_fixture(self.root,self.recipe)
+        release=self.load(); generate_fixture(release); report=verify_release(release)
+        self.assertEqual(report['sources']['ancestor_adapter']['sha256'],data['ancestor_adapter_sha256'])
+        figure_release(release,panel_size=128); staged=stage_release(release)
+        bundle_evidence_fixture(release,staged)
+        output=self.root/'deliverables/ancestor-research.zip'; bundle_release(release,output=output)
+        with zipfile.ZipFile(output) as archive:
+            for key in ('ancestor_adapter','ancestor_training_record','initial_adapter','initial_training_record'):
+                self.assertIn(data[key],archive.namelist())
+            self.assertIn((ancestor_path.parent/'loss.jsonl').relative_to(self.root).as_posix(),archive.namelist())
+        (self.root/data['ancestor_adapter']).write_bytes(b'changed ancestor weights')
+        with self.assertRaisesRegex(ValueError,'hash'): self.load()
+    def test_ancestor_requires_both_sources_and_the_immediate_parent(self):
+        data,_,_=ancestor_fixture(self.root,self.recipe)
+        for keys in [('ancestor_adapter',),('ancestor_training_record',),('initial_adapter','initial_training_record')]:
+            modified=dict(data)
+            for key in keys: modified.pop(key); modified.pop(key+'_sha256')
+            self.recipe.write_text(json.dumps(modified))
+            with self.subTest(missing=keys),self.assertRaisesRegex(ValueError,'(?i)ancestor|initial|parent'): self.load()
+    def test_ancestor_must_match_the_immediate_parents_recorded_initialization(self):
+        data,_,parent_path=ancestor_fixture(self.root,self.recipe)
+        original=json.loads(parent_path.read_text())
+        mutations={'adapter_sha256':'0'*64,'training_identity':'unrelated','model':'other-model',
+            'revision':'other-revision','rank':4,'completed_steps':599,'cumulative_steps':599}
+        for key,value in mutations.items():
+            record=json.loads(json.dumps(original)); record['initialization'][key]=value
+            parent_path.write_text(json.dumps(record)); data['initial_training_record_sha256']=file_sha256(parent_path)
+            self.recipe.write_text(json.dumps(data))
+            with self.subTest(field=key),self.assertRaisesRegex(ValueError,'(?i)ancestor|initialization|cumulative'): self.load()
+    def test_ancestor_record_requires_complete_matching_approved_weights(self):
+        data,path,_=ancestor_fixture(self.root,self.recipe); original=json.loads(path.read_text())
+        for key,value in [('status','training'),('adapter_sha256','0'*64),('model','other-model'),
+                          ('revision','other-revision'),('config',{'rank':4,'steps':600}),
+                          ('completed_steps',None),('cumulative_steps',599)]:
+            record=dict(original); record[key]=value; path.write_text(json.dumps(record))
+            data['ancestor_training_record_sha256']=file_sha256(path); self.recipe.write_text(json.dumps(data))
+            with self.subTest(field=key),self.assertRaisesRegex(ValueError,'(?i)ancestor|initialization|cumulative'): self.load()
 
 
 def fixture_again(root,path):
