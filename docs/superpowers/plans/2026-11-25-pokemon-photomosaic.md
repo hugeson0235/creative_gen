@@ -35,11 +35,11 @@
 
 **Interfaces:** `stable_seed(master: int, *parts: str) -> int`; `file_sha256(path: Path) -> str`; `atomic_json(path: Path, value: dict) -> None`; `MosaicConfig` dataclass with model/revision, steps, guidance, strength, grid, tile_size, expansion_fraction, max_nodes, method and seed; `.validate()` and `.fingerprint() -> str`.
 
-- [ ] Write failing tests for stable independent seeds, changed-config fingerprints, and invalid grid/fraction/budget inputs.
-- [ ] Run `python -m unittest tests.test_core` and confirm missing-module failure.
-- [ ] Implement contracts and pinned runtime/dependency setup; initialize the previously empty Git repository.
-- [ ] Run the tests and a real CUDA import/memory probe.
-- [ ] Commit the contracts and setup.
+- [x] Write failing tests for stable independent seeds, changed-config fingerprints, and invalid grid/fraction/budget inputs.
+- [x] Run `python -m unittest tests.test_core` and confirm missing-module failure.
+- [x] Implement contracts and pinned runtime/dependency setup; initialize the previously empty Git repository.
+- [x] Run the tests and a real CUDA import/memory probe.
+- [x] Commit the contracts and setup.
 
 ### Task 2: Dataset preparation and evolution metadata (independent agent)
 
@@ -47,11 +47,11 @@
 
 **Interfaces:** `prepare_dataset(output: Path, species: list[str] | None = None) -> dict` exports `images/`, `metadata.jsonl` records `{file_name,text,species,source_sha256}`, and `provenance.json`; callable as `python -m pokemon_mosaic.data --output ... [--species ...]`. `fetch_catalog(output: Path) -> dict` caches PokeAPI species/evolution metadata without image assets; `predecessor_path(catalog: dict, species: str) -> list[str]` returns evolved-to-base names. Catalog JSON: `{schema_version:1,species:[{id,name,display_name,types,predecessor,evolution_chain:[names]}]}`; base predecessor null. Initial fallback includes the three starters plus a branch/base edge case and accurately records its coverage.
 
-- [ ] Test label normalization, actual source-byte hashes, unsafe/corrupt image rejection, ancestry order, and branch/base behavior.
-- [ ] Verify failing tests before implementing.
-- [ ] Implement pinned download and local dataset support with honest provenance; do not mirror the withdrawn dataset.
-- [ ] Run tests and prepare the real starter training set, reporting image counts and provenance limitations.
-- [ ] Commit only source/tests, never downloaded training images.
+- [x] Test label normalization, actual source-byte hashes, unsafe/corrupt image rejection, ancestry order, and branch/base behavior.
+- [x] Verify failing tests before implementing.
+- [x] Implement pinned download and local dataset support with honest provenance; do not mirror the withdrawn dataset.
+- [x] Run tests and prepare the real starter training set, reporting image counts and provenance limitations.
+- [x] Commit only source/tests, never downloaded training images.
 
 ### Task 3: Training adapter
 
@@ -59,11 +59,11 @@
 
 **Interfaces:** CLI `python -m pokemon_mosaic.train --data PATH --output PATH --steps N --seed N`; output standard Diffusers `pytorch_lora_weights.safetensors`, `training.json`, incremental JSONL loss log, periodic checkpoints, pinned source provenance. Reuse the Apache-licensed official Diffusers v0.35.1 LoRA training approach or vendor its script with attribution, rather than introducing an unrelated training model.
 
-- [ ] Test configuration validation and source/model/dataset hash recording without requiring GPU.
-- [ ] Implement the rank-8 UNet adapter training with frozen base/encoders/VAE, fp16 mixed precision, and checkpointed activations.
-- [ ] Run a tiny real CUDA training smoke and confirm only LoRA parameters change and saved weights reload.
-- [ ] Train the starter adapter for a measured, recorded run; inspect named-species outputs and adjust bounded settings if needed.
-- [ ] Commit training implementation and record reproducible run commands.
+- [x] Test configuration validation and source/model/dataset hash recording without requiring GPU.
+- [x] Implement the rank-8 UNet adapter training with frozen base/encoders/VAE, fp16 mixed precision, and checkpointed activations.
+- [x] Run a tiny real CUDA training smoke and confirm only LoRA parameters change and saved weights reload.
+- [x] Train the starter adapter for a measured, recorded run; inspect named-species outputs and adjust bounded settings if needed.
+- [x] Commit training implementation and record reproducible run commands.
 
 ### Task 4: Diffusion backend and sparse mosaic export
 
@@ -71,12 +71,12 @@
 
 **Interfaces:** backend loads approved model/adapter and exposes `sample_target(prompt, seed) -> Tensor`, `sample_tile(anchor, prompt, seed, config) -> Tensor`, and `decode(latent) -> PIL.Image`. CLI `python -m pokemon_mosaic.generate --species charizard --method bootstrap|guided --adapter PATH --output PATH [grid/steps/seed/recursive options]`. Artifacts contain `manifest.json` with `{schema_version:1,root_id,method,species,config,metrics,nodes:{id:{id,species,tile_species,parent_id,parent_tile,anchor_sha256,width,height,grid,preview,target,tiles:[{row,col,image,seed,child_id}],pyramid}}}`. Relative asset paths resolve from manifest directory. Node `parent_tile` is `[row,col]` or null. Pyramids record `{tile_size,width,height,levels:[{level,width,height,columns,rows,path_template}]}` and use `{x}/{y}` substitutions. Root target latents can be shared between both methods via a target cache keyed by model/adapter/prompt/seed/dimensions.
 
-- [ ] Test scheduler clean-prediction math against epsilon and velocity formulas; test deterministic sparse selection, base-stage stopping, budgets and stale cache invalidation with a fake backend.
-- [ ] Implement scheduler-correct noising/denoising and stabilized low-frequency gradient guidance; reject nonfinite updates.
-- [ ] Implement node-local atomic resume, per-tile latent storage, generated child-anchor reuse, CPU assembly and image-pyramid export.
-- [ ] Run a real 2-by-2 root plus child for each method and profile peak VRAM.
+- [x] Test scheduler clean-prediction math against epsilon and velocity formulas; test deterministic sparse selection, base-stage stopping, budgets and stale cache invalidation with a fake backend.
+- [x] Implement scheduler-correct noising/denoising and stabilized low-frequency gradient guidance; reject nonfinite updates.
+- [x] Implement node-local atomic resume, per-tile latent storage, generated child-anchor reuse, CPU assembly and image-pyramid export.
+- [x] Run a real 2-by-2 root plus child for each method and profile peak VRAM.
 - [ ] Generate the starter gallery for both methods, inspect actual images, and export catalog entries with `{species,method,manifest,preview}` under `gallery`.
-- [ ] Commit source/tests and small run metadata, excluding heavy checkpoints.
+- [x] Commit source/tests and small run metadata, excluding heavy checkpoints.
 
 ### Task 5: Pokédex viewer (independent agent)
 
@@ -84,11 +84,11 @@
 
 **Interfaces:** read `data/catalog.json` with Task 2 catalog fields plus `gallery:[{species,method,manifest,preview}]`; paths relative to the catalog JSON. Gallery manifests follow Task 4. Implement fit/pan/zoom, child tile entry, parent navigation, method/species selection, search, keyboard/touch interaction and responsive controls. Export pure viewport/hit-test helpers from `viewer.js` for Node tests. No generated fake Pokémon artwork or source training images in the delivered gallery.
 
-- [ ] Write failing tests for viewport coordinate transforms, tile hit testing, bounds, and ancestry transitions.
-- [ ] Implement the accessible static viewer with loading/missing-asset states and cancellation/generation-token protection for stale loads.
-- [ ] Run Node tests and syntax checks.
-- [ ] Integrate the actual generated manifests; verify root/child/parent navigation and missing entries, with browser QA if available.
-- [ ] Commit viewer source/tests.
+- [x] Write failing tests for viewport coordinate transforms, tile hit testing, bounds, and ancestry transitions.
+- [x] Implement the accessible static viewer with loading/missing-asset states and cancellation/generation-token protection for stale loads.
+- [x] Run Node tests and syntax checks.
+- [x] Integrate the actual generated manifests; verify root/child/parent navigation and missing entries, with browser QA if available.
+- [x] Commit viewer source/tests.
 
 ### Task 6: Integration, documentation and deployment
 
@@ -96,7 +96,7 @@
 
 **Interfaces:** build script copies only generated gallery assets/catalogs into `web/dist/data`, never training images/model weights. README supplies environment, download/training, both-method generation, recursion controls, local serving and gallery extension commands.
 
-- [ ] Test that export staging rejects missing assets and excludes checkpoint/training data.
+- [x] Test that export staging rejects missing assets and excludes checkpoint/training data.
 - [ ] Run the complete test suite, artifact/manifest validation and actual GPU-memory checks; independently review code for defects.
 - [ ] Write factual training/generation results and unresolved quality/licensing/QA limitations; cite papers, code, checkpoints, dataset and PokeAPI.
 - [ ] Follow Sites source synchronization/packaging and private publication; verify the native deployment result and attach/open the returned URL.

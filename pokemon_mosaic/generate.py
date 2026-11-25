@@ -126,12 +126,9 @@ def _tile(backend, anchor, prompt, seed, config, output, node_id, row, col, run_
     return clean, record, False
 
 
-def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
-                    target_cache=None, pyramids=True):
+def generation_recipe(config, species, catalog, adapter_hash, *, pyramids=True):
+    """Pure requested identity; keep serialization stable for existing run hashes."""
     config.validate()
-    output = Path(output)
-    adapter = _adapter_file(adapter)
-    adapter_hash = file_sha256(adapter)
     entries = {entry['name']: entry for entry in catalog['species']}
     if species not in entries:
         raise ValueError(f'Species absent from catalog: {species}')
@@ -146,6 +143,18 @@ def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
               'adapter_sha256': adapter_hash,
               'generation_version': 2 if config.method == 'guided' else 1, 'pyramids': pyramids}
     run_hash = hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()
+    return recipe, run_hash
+
+
+def generate_mosaic(config, species, catalog, adapter, output, *, backend=None,
+                    target_cache=None, pyramids=True):
+    config.validate()
+    output = Path(output)
+    adapter = _adapter_file(adapter)
+    adapter_hash = file_sha256(adapter)
+    recipe, run_hash = generation_recipe(config, species, catalog, adapter_hash, pyramids=pyramids)
+    path = recipe['evolution_path']
+    entries = {entry['name']: entry for entry in catalog['species']}
     state_path = output/'run.json'
     if state_path.is_file() and json.loads(state_path.read_text()).get('run_hash') != run_hash:
         raise ValueError('Output belongs to a different configuration/adapter; use a new directory')

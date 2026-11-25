@@ -29,6 +29,8 @@ The complete tested dependency set is in `requirements.lock`; direct dependencie
   --steps 600 --checkpoint-every 100 --seed 2026
 ```
 
+The research ZIP already includes the trained adapter, catalog, and training records. After setup, it can generate the gallery directly; preparing images and training again are optional. To retrain from the bundle, choose a new output directory such as `models/pokemon-starters-retrained` and pass that adapter to the generation CLI.
+
 The dataset command pins `not-lain/pokemon` revision `412f75080a8d685d318fea706172009fbc9a7e75`, downloads its 898 labelled images, and selects the nine starter stages for this pilot. It writes source/prepared-image hashes, the dataset card, deterministic captions, and `provenance.json`. The selected species each have **one** source image. Horizontal flips are augmentation, not independent validation. This pilot does not establish robust generation for every Pokémon.
 
 **Dataset provenance:** the repository declares CC0-1.0, but does not document original-artwork permissions or synthetic-image history. The implementation records those facts separately and does not certify course licensing compliance. The withdrawn Lambda Pokémon dataset is not used. A local dataset with documented image permissions can replace this source; see `python -m pokemon_mosaic.data --help`.
@@ -42,13 +44,13 @@ Only the newly trained adapter is an inference dependency. **Training images nev
 ```bash
 .venv/bin/python -m pokemon_mosaic.generate \
   --species charizard --method bootstrap \
-  --adapter models/pokemon-starters --output artifacts/charizard/bootstrap \
+  --adapter models/pokemon-starters --output artifacts/example/charizard/bootstrap \
   --catalog data/catalog.json --grid 4 --tile-size 512 --steps 30 \
   --seed 42 --strength 0.65 --expansion-fraction 0.125 --max-nodes 3
 
 .venv/bin/python -m pokemon_mosaic.generate \
   --species charizard --method guided \
-  --adapter models/pokemon-starters --output artifacts/charizard/guided \
+  --adapter models/pokemon-starters --output artifacts/example/charizard/guided \
   --catalog data/catalog.json --grid 4 --tile-size 512 --steps 30 \
   --seed 42 --strength 0.65 --expansion-fraction 0.125 --max-nodes 3 \
   --guidance-weight 0.5 --guidance-steps 5
@@ -60,7 +62,7 @@ Use the same parent output directory, seed, steps, guidance scale, and tile size
 
 The generator writes atomic per-tile image/latent checkpoints and checks their hashes before resume. Run the identical command to resume; changed configuration or adapter weights require a new output directory. `manifest.json` records the configuration, root recipe, seeds, hashes, selected children, metrics, scheduler, runtime, and GPU allocator peaks.
 
-The delivered gallery uses an 8×8 outer grid and 4×4 nested grids (`--grid 8 --child-grid 4`), two selected child nodes, guidance weight 2 and eight guided steps. Each run has 96 generated tiles. Reproduce all six delivered recipes with:
+The delivered gallery uses an 8×8 outer grid and 4×4 nested grids (`--grid 8 --child-grid 4`), two selected child nodes, and corrected pixel-target guidance with weight 0.5 over five early steps. The bootstrap recipe retains unused guidance fields of 2/8 for compatibility with its original checkpoints; they do not affect bootstrap sampling. Each run has 96 generated tiles. Reproduce all six delivered recipes with:
 
 ```bash
 .venv/bin/python scripts/generate_gallery.py
@@ -73,9 +75,9 @@ The script emits progress heartbeats and resumes interrupted jobs. Repeat indivi
 ```bash
 .venv/bin/python -m pokemon_mosaic.gallery \
   --catalog data/catalog.json \
-  --runs artifacts/charizard/bootstrap artifacts/charizard/guided \
-         artifacts/venusaur/bootstrap artifacts/venusaur/guided \
-         artifacts/blastoise/bootstrap artifacts/blastoise/guided \
+  --runs artifacts/gallery-v1/charizard/bootstrap artifacts/gallery-v1/charizard/guided \
+         artifacts/gallery-v1/venusaur/bootstrap artifacts/gallery-v1/venusaur/guided \
+         artifacts/gallery-v1/blastoise/bootstrap artifacts/gallery-v1/blastoise/guided \
   --output web/dist/data
 python3 -m http.server 3000 --directory web/dist
 ```
@@ -93,7 +95,7 @@ The private Site is configured in `web/.openai/hosting.json`; the Sites workflow
 node --test web/tests/viewer.test.mjs
 ```
 
-Python tests cover configuration/seeds, source and prepared-data boundaries, branching ancestry, actual DDIM math for epsilon and velocity prediction, sparse recursion, exact child-anchor reuse, resume invalidation, and public asset staging. Node tests cover viewport transforms, hit testing, navigation, malformed manifests, and stale renderer loads/errors. Real GPU smoke runs and training records live under `runs/` and `models/`; generated gallery run metrics live alongside each manifest. Browser QA uses Playwright as a development-only dependency (`requirements-dev.txt`); install its Chromium build with `.venv/bin/playwright install chromium` and run `.venv/bin/python scripts/browser_check.py --require-six` against the local server.
+Python tests cover configuration/seeds, source and prepared-data boundaries, branching ancestry, actual DDIM math for epsilon and velocity prediction, sparse recursion, exact child-anchor reuse, resume invalidation, and public asset staging. Node tests cover viewport transforms, hit testing, navigation, malformed manifests, and stale renderer loads/errors. Real GPU smoke runs and training records live under `runs/` and `models/`; generated gallery run metrics live alongside each manifest. Browser QA uses Playwright as a development-only dependency (`requirements-dev.txt`); install it with `uv pip install --python .venv/bin/python -r requirements-dev.txt`, install its Chromium build with `.venv/bin/playwright install chromium` and run `.venv/bin/python scripts/browser_check.py --require-six` against the local server.
 
 Results, actual sample counts, memory measurements, and limitations are recorded in `docs/RESULTS.md`. Reproduction is scoped to the pinned environment; bitwise equivalence across different GPUs/backends is not promised.
 
