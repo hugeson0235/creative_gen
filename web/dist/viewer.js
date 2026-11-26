@@ -69,6 +69,7 @@ export class MosaicViewer {
     this.requests = new LatestRequest(); this.pointers = new Map(); this.tileImages = new Map(); this.selected = null;
     this.detailRequests = new Map(); this.detailFailures = new Set(); this.detailQueue = []; this.detailKeys = new Set();
     this.view = { scale: 1, x: 0, y: 0 }; this.overlay = true; this.ready = false;
+    this.doubleClickBlocked = false;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement);
     canvas.addEventListener('wheel', event => {
@@ -79,18 +80,32 @@ export class MosaicViewer {
       if (!this.ready || event.button > 0) return;
       canvas.focus({ preventScroll: true }); canvas.setPointerCapture(event.pointerId);
       this.pointers.set(event.pointerId, this.point(event));
-      this.startPoint = this.point(event); this.dragged = false; this.gesture = this.pointers.size > 1;
+      this.startPoint = this.point(event); this.dragged = this.gesture = this.pointers.size > 1;
       canvas.classList.add('dragging');
     });
     canvas.addEventListener('pointermove', event => this.pointerMove(event));
     canvas.addEventListener('pointerup', event => {
       if (!this.pointers.has(event.pointerId)) return;
-      if (!this.dragged && !this.gesture) this.selectAt(this.point(event));
+      if (this.dragged || this.gesture) this.doubleClickBlocked = true;
       this.pointers.delete(event.pointerId);
       if (!this.pointers.size) { canvas.classList.remove('dragging'); this.gesture = false; }
     });
     canvas.addEventListener('pointercancel', event => { this.pointers.delete(event.pointerId); if (!this.pointers.size) canvas.classList.remove('dragging'); });
-    canvas.addEventListener('dblclick', event => { if (this.ready) { this.selectAt(this.point(event)); this.enter(); } });
+    canvas.addEventListener('click', event => {
+      if (!this.ready || event.button > 0 || this.pointers.size) return;
+      const invalid = this.dragged || this.gesture;
+      // Native click counts delimit a double-click sequence across both presses.
+      if (event.detail < 2) this.doubleClickBlocked = invalid;
+      else if (invalid) this.doubleClickBlocked = true;
+      if (!this.doubleClickBlocked) this.selectAt(this.point(event));
+    });
+    canvas.addEventListener('dblclick', event => {
+      if (!this.ready || event.button > 0 || this.pointers.size || this.dragged || this.gesture || this.doubleClickBlocked) return;
+      event.preventDefault(); this.selectAt(this.point(event));
+      if (this.selected?.child_id) this.enter();
+      else if (this.selected) this.fitTile(this.selected);
+      else this.fit();
+    });
     canvas.addEventListener('keydown', event => {
       if (!this.ready) return;
       const pans = { ArrowLeft: [64, 0], ArrowRight: [-64, 0], ArrowUp: [0, 64], ArrowDown: [0, -64] };
@@ -105,10 +120,16 @@ export class MosaicViewer {
     this.resize();
   }
   point(event) { const box = this.canvas.getBoundingClientRect(); return { x: event.clientX - box.left, y: event.clientY - box.top }; }
-  resize() {
+  measureCanvas() {
     const box = this.canvas.parentElement.getBoundingClientRect(); this.width = box.width; this.height = box.height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr); this.dpr = dpr;
+    const width = Math.round(this.width * dpr), height = Math.round(this.height * dpr);
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
+    this.dpr = dpr;
+  }
+  resize() {
+    this.measureCanvas();
     if (this.ready && this.fitted) this.fit(); else { if (this.ready) this.bound(); this.draw(); }
   }
   clear() {
@@ -161,7 +182,18 @@ export class MosaicViewer {
         .then(complete, () => complete(null));
     }
   }
-  fit() { if (!this.ready) return; this.view = fitViewport(this.width, this.height, this.node.width, this.node.height, this.width < 600 ? 16 : 40); this.fitted = true; this.draw(); }
+  fit() { if (!this.ready) return; this.measureCanvas(); this.view = fitViewport(this.width, this.height, this.node.width, this.node.height, this.width < 600 ? 16 : 40); this.fitted = true; this.draw(); }
+  fitTile(tile) {
+    if (!this.ready || !this.node.tiles?.includes(tile)) return;
+    // Selection copy can resize the canvas before ResizeObserver delivers it.
+    this.measureCanvas();
+    const tw = this.node.width / this.node.grid, th = this.node.height / this.node.grid;
+    const whole = fitViewport(this.width, this.height, this.node.width, this.node.height);
+    const fitted = fitViewport(this.width, this.height, tw, th, this.width < 600 ? 16 : 40);
+    const scale = Math.min(fitted.scale, Math.max(8, whole.scale * 16));
+    this.view = { scale, x: this.width / 2 - (tile.col + 0.5) * tw * scale, y: this.height / 2 - (tile.row + 0.5) * th * scale };
+    this.fitted = false; this.bound(); this.draw();
+  }
   bound() { this.view = constrainViewport(this.view, this.width, this.height, this.node.width, this.node.height); }
   zoom(factor, point = { x: this.width / 2, y: this.height / 2 }) {
     if (!this.ready) return;

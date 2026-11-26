@@ -74,18 +74,178 @@ test('manifest validation rejects mismatched labels and broken recursive links',
 
 // A controlled image loader exercises the real renderer's asynchronous state,
 // without a browser, network request, or fabricated gallery asset.
-async function rendererHarness({ width = 1000, height = 800, dpr = 1 } = {}) {
+async function rendererHarness({ width = 1000, height = 800, dpr = 1, callbacks = {} } = {}) {
   const { MosaicViewer } = await import('../dist/viewer.js');
   const originals = { window: globalThis.window, Image: globalThis.Image, ResizeObserver: globalThis.ResizeObserver };
-  const loads = [], painted = [], states = [], detailErrors = [];
+  const loads = [], painted = [], states = [], detailErrors = [], handlers = new Map(), size = { width, height };
   globalThis.window = { devicePixelRatio: dpr };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.Image = class { constructor() { this.naturalWidth = 2000; loads.push(this); } };
   const context = new Proxy({}, { get: (_target, name) => name === 'drawImage' ? image => painted.push(image.src) : () => {} });
-  const canvas = { getContext: () => context, addEventListener() {}, parentElement: { getBoundingClientRect: () => ({ width, height }) } };
-  const viewer = new MosaicViewer(canvas, { onState: state => states.push(state), onDetailError: () => detailErrors.push('error') });
-  return { viewer, loads, painted, states, detailErrors, restore() { viewer.clear(); for (const [name, value] of Object.entries(originals)) { if (value === undefined) delete globalThis[name]; else globalThis[name] = value; } } };
+  const canvas = { getContext: () => context, addEventListener: (name, handler) => handlers.set(name, handler),
+    getBoundingClientRect: () => ({ left: 17, top: 23, ...size }), focus() {}, setPointerCapture() {},
+    classList: { add() {}, remove() {} }, parentElement: { getBoundingClientRect: () => ({ ...size }) } };
+  const viewer = new MosaicViewer(canvas, { onState: state => states.push(state), onDetailError: () => detailErrors.push('error'), ...callbacks });
+  return { viewer, loads, painted, states, detailErrors, dispatch(name, values = {}) {
+    const event = { button: 0, clientX: 17, clientY: 23, preventDefault() { this.defaultPrevented = true; }, ...values };
+    handlers.get(name)?.(event); return event;
+  }, setSize(width, height) { Object.assign(size, { width, height }); },
+  restore() { viewer.clear(); for (const [name, value] of Object.entries(originals)) { if (value === undefined) delete globalThis[name]; else globalThis[name] = value; } } };
 }
+
+async function openInteractionNode(h, node = root) {
+  const pending = h.viewer.open({ ...node, preview: 'preview.webp' }, 'https://example.test/manifest.json');
+  h.loads.at(-1).onload(); await pending;
+}
+const canvasPoint = point => ({ clientX: point.x + 17, clientY: point.y + 23 });
+
+test('double-click enters the clicked expandable tile through current pan and zoom', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    await openInteractionNode(h); h.viewer.select(root.tiles[1]);
+    h.viewer.view = { scale: 1.4, x: -100, y: 50 };
+    const event = h.dispatch('dblclick', canvasPoint({ x: 180, y: 190 }));
+    assert.deepEqual(entered, [root.tiles[0]]);
+    assert.equal(h.viewer.selected, root.tiles[0]);
+    assert.equal(event.defaultPrevented, true);
+  } finally { h.restore(); }
+});
+
+test('double-clicking a leaf fits that tile in the viewport instead of entering a stale selection', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    const node = largeNode('leaf-fit'); node.tiles[0].child_id = 'child';
+    await openInteractionNode(h, node); h.viewer.select(node.tiles[0]);
+    const tile = node.tiles.find(value => value.row === 5 && value.col === 8);
+    h.viewer.view = { scale: 0.5, x: -1676, y: -1008 };
+    h.dispatch('dblclick', canvasPoint({ x: 500, y: 400 }));
+    assert.equal(h.viewer.selected, tile); assert.deepEqual(entered, []);
+    const center = imageToScreen({ x: (tile.col + 0.5) * 512, y: (tile.row + 0.5) * 512 }, h.viewer.view);
+    assert.deepEqual(center, { x: 500, y: 400 });
+    assert.equal(h.viewer.view.scale * 512, 720, 'the 512-pixel leaf fills the available inset height');
+    assert.equal(h.viewer.fitted, false, 'a tile fit must not be mistaken for a whole-mosaic fit');
+    h.viewer.fit(); assert.equal(h.viewer.fitted, true); assert.ok(h.viewer.view.scale < 0.1);
+  } finally { h.restore(); }
+});
+
+test('double-clicking background fits the whole mosaic and clears a stale expandable selection', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    await openInteractionNode(h); h.viewer.select(root.tiles[0]);
+    h.viewer.view = { scale: 2, x: 100, y: 100 };
+    h.dispatch('dblclick', canvasPoint({ x: 5, y: 5 }));
+    assert.equal(h.viewer.selected, null); assert.deepEqual(entered, []);
+    assert.equal(h.viewer.view.scale, 1.15);
+    assert.ok(Math.abs(h.viewer.view.x - 40) < 1e-10);
+    assert.ok(Math.abs(h.viewer.view.y - 170) < 1e-10);
+    assert.equal(h.viewer.fitted, true);
+  } finally { h.restore(); }
+});
+
+test('double-click cannot navigate or refit while loading, dragging or pinching', async () => {
+  for (const state of ['loading', 'dragged', 'gesture', 'pointer']) {
+    const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+    try {
+      await openInteractionNode(h); h.viewer.select(root.tiles[1]);
+      h.viewer.view = { scale: 2, x: 100, y: 100 }; const before = { ...h.viewer.view };
+      if (state === 'loading') h.viewer.ready = false;
+      else if (state === 'pointer') h.viewer.pointers.set(1, { x: 500, y: 300 });
+      else h.viewer[state] = true;
+      h.dispatch('dblclick', canvasPoint({ x: 500, y: 300 }));
+      assert.deepEqual(entered, [], state); assert.deepEqual(h.viewer.view, before, state);
+      assert.equal(h.viewer.selected, root.tiles[1], state);
+    } finally { h.restore(); }
+  }
+});
+
+test('nonprimary double-clicks do not change the image or selected tile', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    await openInteractionNode(h); h.viewer.select(root.tiles[1]);
+    const before = { ...h.viewer.view };
+    h.dispatch('dblclick', { ...canvasPoint(imageToScreen({ x: 200, y: 100 }, before)), button: 2 });
+    assert.deepEqual(entered, []); assert.deepEqual(h.viewer.view, before);
+    assert.equal(h.viewer.selected, root.tiles[1]);
+  } finally { h.restore(); }
+});
+
+test('a completed multi-pointer tap cannot become a double-click navigation', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    await openInteractionNode(h); h.viewer.select(root.tiles[1]);
+    h.viewer.view = { scale: 2, x: 100, y: 100 }; const before = { ...h.viewer.view };
+    h.dispatch('pointerdown', { ...canvasPoint({ x: 500, y: 300 }), pointerId: 1 });
+    h.dispatch('pointerdown', { ...canvasPoint({ x: 510, y: 300 }), pointerId: 2 });
+    h.dispatch('pointerup', { ...canvasPoint({ x: 500, y: 300 }), pointerId: 1 });
+    h.dispatch('pointerup', { ...canvasPoint({ x: 510, y: 300 }), pointerId: 2 });
+    h.dispatch('dblclick', canvasPoint({ x: 500, y: 300 }));
+    assert.deepEqual(entered, []); assert.deepEqual(h.viewer.view, before);
+    assert.equal(h.viewer.selected, root.tiles[1]);
+  } finally { h.restore(); }
+});
+
+test('a first-press drag invalidates both presses of double-click but a later clean sequence works', async () => {
+  const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });
+  try {
+    await openInteractionNode(h); h.viewer.select(root.tiles[1]);
+    h.viewer.view = { scale: 2, x: 100, y: 0 }; const before = { ...h.viewer.view };
+    const point = canvasPoint({ x: 500, y: 300 });
+    h.dispatch('pointerdown', { ...point, pointerId: 1 });
+    h.dispatch('pointermove', { ...canvasPoint({ x: 530, y: 300 }), pointerId: 1 });
+    h.dispatch('pointermove', { ...point, pointerId: 1 });
+    h.dispatch('pointerup', { ...point, pointerId: 1 });
+    h.dispatch('click', { ...point, detail: 1 });
+    h.dispatch('pointerdown', { ...point, pointerId: 1 });
+    h.dispatch('pointerup', { ...point, pointerId: 1 });
+    h.dispatch('click', { ...point, detail: 2 });
+    h.dispatch('dblclick', { ...point, detail: 2 });
+    assert.deepEqual(entered, []); assert.deepEqual(h.viewer.view, before);
+    assert.equal(h.viewer.selected, root.tiles[1], 'the rejected sequence must not change selection');
+    for (const detail of [1, 2]) {
+      h.dispatch('pointerdown', { ...point, pointerId: 1 });
+      h.dispatch('pointerup', { ...point, pointerId: 1 });
+      h.dispatch('click', { ...point, detail });
+    }
+    h.dispatch('dblclick', { ...point, detail: 2 });
+    assert.deepEqual(entered, [root.tiles[0]], 'a fresh native click-count sequence restores normal entry');
+  } finally { h.restore(); }
+});
+
+test('leaf fitting uses a changed DOM size before ResizeObserver has delivered it', async () => {
+  const h = await rendererHarness();
+  try {
+    await openInteractionNode(h, largeNode('pending-resize'));
+    h.viewer.view = { scale: 0.5, x: -1676, y: -1008 };
+    h.setSize(1000, 807);
+    h.dispatch('dblclick', canvasPoint({ x: 500, y: 400 }));
+    assert.equal(h.viewer.height, 807);
+    assert.deepEqual(imageToScreen({ x: 4352, y: 2816 }, h.viewer.view), { x: 500, y: 403.5 });
+    assert.equal(h.viewer.view.scale * 512, 727);
+  } finally { h.restore(); }
+});
+
+test('whole-image fitting uses a changed DOM size before ResizeObserver has delivered it', async () => {
+  const h = await rendererHarness();
+  try {
+    await openInteractionNode(h); h.viewer.view = { scale: 2, x: 100, y: 100 };
+    h.setSize(1000, 813);
+    h.dispatch('dblclick', canvasPoint({ x: 5, y: 5 }));
+    assert.equal(h.viewer.height, 813);
+    const center = imageToScreen({ x: 400, y: 200 }, h.viewer.view);
+    assert.ok(Math.abs(center.x - 500) < 1e-10); assert.equal(center.y, 406.5);
+  } finally { h.restore(); }
+});
+
+test('leaf fitting respects the viewer maximum zoom on unusually dense grids', async () => {
+  const h = await rendererHarness();
+  try {
+    const node = { id: 'dense', width: 512, height: 512, grid: 64, preview: 'dense.webp', tiles: [{ row: 31, col: 31 }] };
+    await openInteractionNode(h, node);
+    h.dispatch('dblclick', canvasPoint(imageToScreen({ x: 252, y: 252 }, h.viewer.view)));
+    assert.equal(h.viewer.view.scale, 23, 'tile fitting uses the existing whole-image-relative zoom limit');
+    assert.deepEqual(imageToScreen({ x: 252, y: 252 }, h.viewer.view), { x: 500, y: 400 });
+  } finally { h.restore(); }
+});
 test('renderer does not paint an old species whose preview loads last', async () => {
   const h = await rendererHarness();
   try {

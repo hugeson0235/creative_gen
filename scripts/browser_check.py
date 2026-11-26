@@ -153,6 +153,191 @@ def check_keyboard_recursion(page, report):
     report["checks"].append("canvas keyboard Enter enters a child and Backspace returns to its parent")
 
 
+def painted_canvas_view(page, preview_url):
+    """Read the actual transform recorded when the node preview was painted."""
+    result = page.evaluate("""url => {
+      const painted = window.__mosaicPaintedImages[url];
+      const box = document.getElementById('artwork').getBoundingClientRect();
+      return painted?.view ? { ...painted.view, width: box.width, height: box.height,
+                              left: box.left, top: box.top, draws: painted.draws } : null;
+    }""", preview_url)
+    assert result and result["scale"] > 0 and result["draws"] > 0, "No actual painted node transform"
+    return result
+
+
+def double_click_tile(page, node, tile, preview_url):
+    page.locator("#artwork").scroll_into_view_if_needed()
+    view = painted_canvas_view(page, preview_url)
+    x = view["x"] + (tile["col"] + 0.5) * node["width"] / node["grid"] * view["scale"]
+    y = view["y"] + (tile["row"] + 0.5) * node["height"] / node["grid"] * view["scale"]
+    assert 0 < x < view["width"] and 0 < y < view["height"], "Chosen double-click tile is outside the viewport"
+    page.mouse.dblclick(view["left"] + x, view["top"] + y)
+    return {"row": tile["row"], "col": tile["col"], "canvas_point": {"x": x, "y": y}}
+
+
+def assert_fitted_image(view, width, height, *, row=0, col=0):
+    """Require the selected image rectangle centered and filling one inset axis."""
+    padding = 16 if view["width"] < 600 else 40
+    drawn_width, drawn_height = width * view["scale"], height * view["scale"]
+    center_x = view["x"] + (col + 0.5) * drawn_width
+    center_y = view["y"] + (row + 0.5) * drawn_height
+    assert abs(center_x - view["width"] / 2) < 1, "Double-click image was not horizontally centered"
+    assert abs(center_y - view["height"] / 2) < 1, "Double-click image was not vertically centered"
+    available_width, available_height = view["width"] - 2 * padding, view["height"] - 2 * padding
+    assert drawn_width <= available_width + 1 and drawn_height <= available_height + 1, "Fitted image extends beyond the inset viewport"
+    assert max(drawn_width / available_width, drawn_height / available_height) > 0.999, "Double-click did not fill the available image viewport"
+
+
+def canvas_interaction_snapshot(page):
+    snapshot = page.evaluate("""() => {
+      const canvas = document.getElementById('artwork'), matrix = canvas.getContext('2d').getTransform();
+      return { selection: document.getElementById('tile-select').value,
+               depth: document.getElementById('depth-label').textContent,
+               loading: !document.getElementById('viewer-state').hidden,
+               transform: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f],
+               backing_width: canvas.width, backing_height: canvas.height,
+               canvas_data_url: canvas.toDataURL('image/png') };
+    }""")
+    raw = snapshot.pop("canvas_data_url")
+    snapshot["canvas_data_url_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
+    return snapshot
+
+
+def check_double_click_suppression(page, base_url, catalog, entry, report):
+    """Exercise trusted two-press drag events and a real held preview response."""
+    manifest_url, manifest = gallery_manifest(page, base_url, entry, report=report)
+    root = manifest["nodes"][manifest["root_id"]]
+    parent_tile = next(tile for tile in root["tiles"] if tile.get("child_id"))
+    other = next(tile for tile in root["tiles"] if not tile.get("child_id"))
+    preview_url = urljoin(manifest_url, root["preview"])
+    page.click("#fit-view")
+    page.select_option("#tile-select", f'{other["row"]}:{other["col"]}')
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    before_view = painted_canvas_view(page, preview_url)
+    before_state = canvas_interaction_snapshot(page)
+    trace_start = page.evaluate("window.__mosaicPointerEvents.length")
+    x = before_view["left"] + before_view["x"] + (parent_tile["col"] + 0.5) * root["width"] / root["grid"] * before_view["scale"]
+    y = before_view["top"] + before_view["y"] + (parent_tile["row"] + 0.5) * root["height"] / root["grid"] * before_view["scale"]
+    page.mouse.move(x, y)
+    page.mouse.down(click_count=1)
+    page.mouse.move(x + 30, y)
+    page.mouse.move(x, y)
+    page.mouse.up(click_count=1)
+    page.mouse.down(click_count=2)
+    page.mouse.up(click_count=2)
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    after_view = painted_canvas_view(page, preview_url)
+    after_state = canvas_interaction_snapshot(page)
+    events = page.evaluate("start => window.__mosaicPointerEvents.slice(start)", trace_start)
+    assert any(event["type"] == "dblclick" and event["detail"] == 2 and event["trusted"] for event in events), "Drag suppression check did not generate a trusted native double-click"
+    assert after_state["selection"] == before_state["selection"], "Rejected drag sequence changed selection"
+    assert after_state["depth"] == before_state["depth"] == "ROOT VIEW", "Rejected drag sequence entered a node"
+    assert not after_state["loading"]
+    assert all(abs(after_view[key] - before_view[key]) < 1e-8 for key in ("scale", "x", "y")), "Rejected drag sequence changed the displayed transform"
+    drag_evidence = {"before": before_state, "after": after_state, "before_view": before_view,
+                     "after_view": after_view, "events": events, "first_press_drag_pixels": 30}
+
+    response = page.request.get(preview_url)
+    assert response.ok, "Loading-check preview is unavailable"
+    payload, mime, held = response.body(), response.headers.get("content-type", "image/webp"), []
+    def hold(route):
+        held.append(route)
+    page.route(preview_url, hold)
+    try:
+        page.click(f'[data-species="{entry["species"]}"]')
+        for _ in range(40):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "The loading check did not intercept the real preview"
+        page.locator("#viewer-state").wait_for(state="visible")
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        loading_before = canvas_interaction_snapshot(page)
+        assert loading_before["loading"] and loading_before["selection"] == ""
+        page.mouse.dblclick(x, y)
+        loading_after = canvas_interaction_snapshot(page)
+        assert loading_after == loading_before, "Double-click changed node, selection, canvas or transform while the actual preview was loading"
+    finally:
+        for route in held:
+            route.fulfill(status=200, content_type=mime, body=payload)
+        page.unroute(preview_url, hold)
+    page.locator("#viewer-state").wait_for(state="hidden")
+    assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
+    report["double_click_suppression"] = {
+        "species": entry["species"], "method": entry["method"], "drag_sequence": drag_evidence,
+        "loading_preview_url": preview_url, "loading_before": loading_before,
+        "loading_after": loading_after, "held_real_preview_responses": len(held),
+    }
+    report["checks"].append("trusted first-press drag plus clean second press cannot navigate/select/refit; double-click during a held real preview leaves the canvas and selection unchanged")
+
+
+def check_double_click_navigation(page, base_url, entry, report):
+    """Use actual mouse double-clicks for child entry, leaf fit and whole fit."""
+    manifest_url, manifest = gallery_manifest(page, base_url, entry, report=report)
+    root = manifest["nodes"][manifest["root_id"]]
+    parent_tile = next(tile for tile in root["tiles"] if tile.get("child_id"))
+    child = manifest["nodes"][parent_tile["child_id"]]
+    root_preview = urljoin(manifest_url, root["preview"])
+    child_preview = urljoin(manifest_url, child["preview"])
+    page.click("#fit-view")
+    # Leave a different selection behind: pointer hit testing must choose the
+    # double-clicked tile, rather than entering whichever tile was selected.
+    other = next(tile for tile in root["tiles"] if not tile.get("child_id"))
+    page.select_option("#tile-select", f'{other["row"]}:{other["col"]}')
+    draws_before = page.evaluate("url => window.__mosaicPaintedImages[url]?.draws || 0", child_preview)
+    entered_at = double_click_tile(page, root, parent_tile, root_preview)
+    page.wait_for_function("document.getElementById('depth-label').textContent === 'DEPTH 1'")
+    page.locator("#viewer-state").wait_for(state="hidden")
+    page.wait_for_function("args => (window.__mosaicPaintedImages[args.url]?.draws || 0) > args.before",
+                           arg={"url": child_preview, "before": draws_before})
+    child_fit = painted_canvas_view(page, child_preview)
+    assert_fitted_image(child_fit, child["width"], child["height"])
+
+    leaves = [tile for tile in child["tiles"] if not tile.get("child_id")]
+    leaf = min(leaves, key=lambda tile: (tile["row"] + 0.5 - child["grid"] / 2) ** 2
+                                     + (tile["col"] + 0.5 - child["grid"] / 2) ** 2)
+    page.click("#zoom-in")
+    page.click("#zoom-in")
+    leaf_at = double_click_tile(page, child, leaf, child_preview)
+    leaf_fit = painted_canvas_view(page, child_preview)
+    assert_fitted_image(leaf_fit, child["width"] / child["grid"], child["height"] / child["grid"],
+                        row=leaf["row"], col=leaf["col"])
+    assert page.locator("#tile-select").input_value() == f'{leaf["row"]}:{leaf["col"]}'
+    assert page.locator("#depth-label").inner_text() == "DEPTH 1"
+
+    page.click("#fit-view")
+    page.click("#zoom-out")
+    outside_view = painted_canvas_view(page, child_preview)
+    assert outside_view["x"] > 5 and outside_view["y"] > 5, "Background check requires actual empty canvas"
+    page.mouse.dblclick(outside_view["left"] + 5, outside_view["top"] + 5)
+    background_fit = painted_canvas_view(page, child_preview)
+    assert_fitted_image(background_fit, child["width"], child["height"])
+    assert page.locator("#tile-select").input_value() == ""
+    assert page.locator("#depth-label").inner_text() == "DEPTH 1"
+
+    page.click("#parent-node")
+    page.locator("#viewer-state").wait_for(state="hidden")
+    assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
+    root_leaves = [tile for tile in root["tiles"] if not tile.get("child_id")]
+    root_leaf = min(root_leaves, key=lambda tile: (tile["row"] + 0.5 - root["grid"] / 2) ** 2
+                                               + (tile["col"] + 0.5 - root["grid"] / 2) ** 2)
+    root_leaf_at = double_click_tile(page, root, root_leaf, root_preview)
+    root_leaf_fit = painted_canvas_view(page, root_preview)
+    assert_fitted_image(root_leaf_fit, root["width"] / root["grid"], root["height"] / root["grid"],
+                        row=root_leaf["row"], col=root_leaf["col"])
+    assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
+    page.click("#fit-view")
+    report["double_click_navigation"] = {
+        "species": entry["species"], "method": entry["method"],
+        "root_node": root["id"], "child_node": child["id"],
+        "entered_at": entered_at, "child_auto_fit": child_fit,
+        "child_leaf_at": leaf_at, "child_leaf_fit": leaf_fit,
+        "background_whole_fit": background_fit, "parent_returned": True,
+        "root_leaf_at": root_leaf_at, "root_leaf_fit": root_leaf_fit,
+    }
+    report["checks"].append("actual double-click enters and auto-fits a child, fits clicked leaf pictures, and fits the whole mosaic on empty canvas")
+
+
 def check_stale_image(page, base_url, catalog, slow_entry, other_entry, report):
     """Hold a real preview, change selection, then release the old response."""
     select_gallery(page, catalog, slow_entry)
@@ -216,6 +401,16 @@ def main():
         page.add_init_script("""(() => {
           window.__mosaicPaintedImages = Object.create(null);
           window.__mosaicLoadedImages = Object.create(null);
+          window.__mosaicPointerEvents = [];
+          document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('artwork');
+            for (const type of ['pointerdown', 'pointermove', 'pointerup', 'click', 'dblclick']) {
+              canvas.addEventListener(type, event => {
+                window.__mosaicPointerEvents.push({ type: event.type, detail: event.detail,
+                  x: event.clientX, y: event.clientY, buttons: event.buttons, trusted: event.isTrusted });
+              }, true);
+            }
+          });
           const NativeImage = window.Image;
           window.Image = function(...args) {
             const image = new NativeImage(...args);
@@ -233,7 +428,10 @@ def main():
               const old = window.__mosaicPaintedImages[url];
               window.__mosaicPaintedImages[url] = {
                 width: source.naturalWidth, height: source.naturalHeight,
-                draws: (old?.draws || 0) + 1
+                draws: (old?.draws || 0) + 1,
+                view: { scale: this.getTransform().a / Math.min(window.devicePixelRatio || 1, 2),
+                        x: this.getTransform().e / Math.min(window.devicePixelRatio || 1, 2),
+                        y: this.getTransform().f / Math.min(window.devicePixelRatio || 1, 2) }
               };
             }
             return result;
@@ -284,6 +482,8 @@ def main():
             page.click("#fit-view")
             check_native_tile_detail(page, args.url, exemplar, report)
             check_keyboard_recursion(page, report)
+            check_double_click_suppression(page, args.url, catalog, exemplar, report)
+            check_double_click_navigation(page, args.url, exemplar, report)
             report["checks"].append("zoom and fit")
         else:
             exemplar = entries[0]

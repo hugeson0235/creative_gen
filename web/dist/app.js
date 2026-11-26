@@ -141,7 +141,7 @@ function selectTile(tile) {
   selectedTile = tile; const child = node && manifest ? childNode(manifest.nodes, node, tile) : null;
   ui['enter-tile'].disabled = !child; ui['tile-select'].value = tile ? `${tile.row}:${tile.col}` : '';
   ui['tile-heading'].textContent = tile ? `${displayName(node.tile_species)} · tile ${tile.row + 1}, ${tile.col + 1}` : 'A mosaic at every scale';
-  ui['tile-description'].textContent = child ? `This tile contains a ${displayName(child.species)} mosaic made of ${displayName(child.tile_species)}. Enter to explore, or double-click the highlighted tile.` : tile ? 'This is a generated tile at the end of this path. Zoom in to inspect its details.' : node && !node.tile_species ? 'This Pokémon is at the base of its evolution path. There are no earlier-evolution tiles to explore.' : 'Select a tile to see what it contains. Highlighted tiles have another world inside.';
+  ui['tile-description'].textContent = child ? `This tile contains a ${displayName(child.species)} mosaic made of ${displayName(child.tile_species)}. Enter to explore, or double-click the highlighted tile.` : tile ? 'This is a generated tile at the end of this path. Double-click to fit this tile and inspect its details.' : node && !node.tile_species ? 'This Pokémon is at the base of its evolution path. There are no earlier-evolution tiles to explore.' : 'Double-click a tile to enter its mosaic or fit its picture. Double-click the background to fit the whole mosaic.';
 }
 function enterTile(tile = selectedTile) { const child = manifest && node ? childNode(manifest.nodes, node, tile) : null; if (child) openNode(child.id); }
 function goParent() { if (node?.parent_id) openNode(node.parent_id); }
