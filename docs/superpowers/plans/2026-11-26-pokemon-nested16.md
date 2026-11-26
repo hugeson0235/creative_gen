@@ -44,23 +44,23 @@
 
 - [x] Add failing tests for transformed expandable hit, leaf fit, background fit clearing stale selection, loading/drag/pinch suppression and fit bounds.
 - [x] Implement minimal viewer behavior and help text; test actual pointer double-click behavior in browser QA.
-- [x] Run viewer/related browser tests and independent scoped review. Fixed live-canvas-size and full-click-sequence drag regressions;30 viewer tests,9 browser-helper tests and actual24-pair browser checks passed. UI committed82ee634 and published as Siteversion5 on existingv3pixels, source d83e83545809a1508058ec57c5205fb95c2453eb. Final newgallery QA remains Task4.
+- [x] Run viewer/related browser tests and independent scoped review. Fixed live-canvas-size and full-click-sequence drag regressions;30 viewer tests,9 browser-helper tests and actual24-pair browser checks passed. UI committed82ee634 and published as Siteversion5 on existingv3pixels, source d83e83545809a1508058ec57c5205fb95c2453eb. Final newgallery QA also passed in Task4.
 
 ### Task3: Freeze/import/generate the new gallery
 
 - [x] Bind actual donor inventory, selected weights/data/ancestry, controls and source QA in a new recipe; validate predicted24runs/72nodes/18432tiles. Frozen canonical release5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd,141metadata bindings; source QA231Python/30viewer on65source files.
-- [x] Verify/import all6144roottiles and target cache, recording actual hashes/provenance; donors untouched. All24 imports completed; independent checkpoint compared all12288 PNG/PT files with donor bytes and receipts. Final collector repeats after production.
-- [ ] Generate first pair in retained sessions, verify root/parent preservation and inspect new16×16 children before serial bulk generation.
-- [ ] Complete remaining runs with progress/device/timing records and distinguish256resumed/512fresh per run.
-- [ ] Fully verify all artifacts and collect representative child/native quality reviews, preserving observed model errors.
+- [x] Verify/import all6144roottiles and target cache, recording actual hashes/provenance; donors untouched. All24 imports completed; independent checkpoint compared all12288 PNG/PT files with donor bytes and receipts. Final collector repeated all6144 donor PNG/PT comparisons successfully after production.
+- [x] Generate first pair in retained sessions, verify root/parent preservation and inspect new16×16 children before serial bulk generation. Actual first-pair acceptance passed before bulk.
+- [x] Complete remaining runs with progress/device/timing records and distinguish256resumed/512fresh per run. Bulk exited0 at17:30UTC; all24 runs retain those counts and zero recomputed cached tiles.
+- [x] Fully verify all artifacts and collect representative child/native quality reviews, preserving observed model errors. Full verification passed72nodes/18432tiles; all24 actual visual reviews cover72 node comparisons and192 individually viewed natives. Material visual failures remain explicit.
 
 ### Task4: Hosting and research delivery
 
-- [ ] Calibrate display-only encoding on actual samples; measure full export plus tar/gzip budgets and inspect final display quality.
-- [ ] Stage final candidate, create matched figure, run all24 browser pairs and double-click scenarios, then freeze exact source inventory.
-- [ ] Transfer verified source through bounded prefixes and publish same Site/current audience; confirm actual saved source/version/terminal success.
-- [ ] Update results/README and bundle new source/adapters/evidence/observations. Independently audit CRC/every payload/extracted input+lineage/tree before final delivery.
-- [ ] Commit reviewed work and stop owned preview/GPU monitor processes. Preserve previous releases.
+- [x] Calibrate display-only encoding on actual samples; measure full export plus tar/gzip budgets and inspect final display quality. Actual q30 export is225797399B; final archive is217865161B compressed/240271360B tar/225850484B static, below256MiB. All payloads, normalized hosting and gzipEOF/CRC passed. Bounded display review retains observed losses and model errors; no q25 fallback.
+- [x] Stage final candidate, create matched figure, run all24 browser pairs and double-click scenarios, then freeze exact source inventory. All24 final pairs/manifest bindings passed without errors/skips; exact source inventory frozen and checked against both clean checkouts.
+- [x] Transfer verified source through bounded prefixes and publish same Site/current audience; confirm actual saved source/version/terminal success. Version6 deployed successfully from03ab0f3b93115b7b79af5de871ecc3c07835f15b; actual before/after public policyrevision2/counts/roles preserved. Native publication record db0ee753... complete.
+- [x] Update results/README and bundle new source/adapters/evidence/observations. Candidate audit passed CRC/all310payload hashes,65trusted sources/141frozen evidence/fivefinite adapters/18300finite unskippedupdates/24run72node18432tile identities. Final ZIP is rebuilt with completed delivery notes and requires a fresh external post-build audit of those exact bytes.
+- [x] Commit reviewed work and stop owned preview/GPU monitor processes. Final delivery commit contains reviewed notes and matched figure; preview and GPU monitor stopped cleanly. Previous releases preserved.
 
 ## Rulings and current state
 
@@ -68,4 +68,4 @@
 - Current Site audience is public, confirmed09:36UTC on2026-11-26; preserve policyrevision2.
 - The user explicitly requested these two behavior changes; implementation details use the existing approved architecture. The user confirmed: leaf double-click fits that tile, background double-click fits the whole mosaic; expandable tiles enter their child.
 - No implementation or generation completed when this plan was written.
-- Update: all three code components are reviewed and tested; newexporter/packaging source committed5758952. ActualCharizard imports completed256roots per method; first-pair GPUwrapper began10:06UTC, remaining22CPUimports run independently. This is ongoing production, not full-gallery completion.
+- Current update: all24 renders/72nodes/18432tiles and final browser/source-archive gates passed; the matched figure and complete q30 export are ready. Six source prefixes uploaded successfully; both clean checkouts are03ab0f3b93115b7b79af5de871ecc3c07835f15b. Siteversion6 deployed successfully with the same public policy, and final performance verification passed. Candidate research ZIP audit passed; the final ZIP uses completed delivery notes and a separate exact-byte post-build audit receipt. Final documentation and matched figure are included in the delivery commit. No additional fine-tuning was performed.

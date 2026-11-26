@@ -13,9 +13,9 @@ The browser reads exported images. It does not run diffusion or call a commercia
 
 The current update makes **both root and child mosaics 16×16**, with native 512-pixel tiles and 8192×8192 logical images. The twelve evolution lines and both methods remain. The new matrix contains 24 runs, 72 nodes and 18,432 tiles: 6,144 verified root tiles reused byte-for-byte from the earlier release and 12,288 newly sampled child tiles. It uses the same adapter trained for 18,300 updates and sampling controls; this update adds no training.
 
-Double-click an expandable tile to enter its child, a leaf tile to fit that tile, or the background to fit the whole mosaic. These controls are already live in [Evolution Atlas](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site); the new nested16 gallery is still generating. [Nested16 results](docs/RESULTS-v4.md) records the current delivery status and known visual limits.
+Double-click an expandable tile to enter its child, a leaf tile to fit that tile, or the background to fit the whole mosaic. The complete nested16 gallery is live in [Evolution Atlas](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site) as version6. [Nested16 results](docs/RESULTS-v4.md) records the delivery checks and known visual limits.
 
-The [new recipe](recipes/gallery-v4-nested16.json) is frozen at canonical SHA256 `5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd` and binds 141 evidence files. Source QA passed 231 Python tests and 30 viewer tests. All 24 root imports completed and an independent checkpoint checked all 12,288 root PNG/PT files. Completed runs retain counts of 256 resumed root tiles and 512 generated child tiles. Full-gallery generation, final browser checks, publication and a new research ZIP remain in progress.
+The [new recipe](recipes/gallery-v4-nested16.json) is frozen at canonical SHA256 `5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd` and binds 141 evidence files. Source QA passed 231 Python tests and 30 viewer tests. All 24 root imports completed and an independent checkpoint checked all 12,288 root PNG/PT files. Every run records 256 resumed root tiles and 512 generated child tiles. Full artifact verification passed all 72 nodes and 18,432 tiles; all 24 browser pairs and double-click scenarios passed on the final display export. The matched comparison figure, exact source-archive checks and native deployment are complete. Final performance verification also passed, including a fresh comparison of all 6,144 reused root PNG/PT pairs against their donors. The [research ZIP](deliverables/gallery-v4-nested16-research.zip) supplies source, selected/ancestor adapters, frozen inputs and delivery evidence. Its independent audit checks payload CRC/hashes and extracted source/input/lineage/tree bindings; generated scientific pixels, base weights, original training images and optimizer states are excluded. The final post-build audit receipt stays outside the ZIP to avoid a circular archive hash.
 
 With the selected weights, external base model and bound evidence available, these commands generate and verify the new scientific artifacts. Verified root import is an optional optimization that additionally requires the actual complete donor pixels and latents; fresh generation does not require those omitted donor pixels. Guided generation is not guaranteed bitwise repeatable.
 
@@ -29,7 +29,7 @@ With the selected weights, external base model and bound evidence available, the
   --report runs/gallery-v4-nested16/new-display-export.json
 ```
 
-Choose unused candidate/report paths. The nested16 display exporter creates AVIF copies directly from verified native artifacts, with a measured payload guard; `release stage` is the older export path and does not reproduce this update's display encoding. Originals remain PNG/PT. Actual final archive size and display quality must pass before publication. The older v3 workflow below remains as its historical recipe and evidence.
+Choose unused candidate/report paths. The nested16 display exporter creates AVIF copies directly from verified native artifacts, with a measured payload guard; `release stage` is the older export path and does not reproduce this update's display encoding. Originals remain PNG/PT. The actual final source archive passed complete payload/CRC checks and the 256MiB service cap; bounded display review records softened fine detail and remaining model errors. The older v3 workflow below remains as its historical recipe and evidence.
 
 ## Contextual 16×16 workflow
 
@@ -131,7 +131,7 @@ Generation is sequential by default. `--parallel-methods` prewarms shared target
 
 ## Setup
 
-Use Python 3.10+ and an NVIDIA CUDA GPU. The tested host has a 20-GB GRID A100D-20C; PyTorch 2.5.1 uses CUDA 12.4. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
+Use Python 3.11+ and an NVIDIA CUDA GPU. The tested host uses Python 3.12.3 and a 20-GB GRID A100D-20C; PyTorch 2.5.1 uses CUDA 12.4. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
 
 ```bash
 bash scripts/setup.sh
@@ -206,7 +206,7 @@ Open `http://localhost:3000`. Use search/species selection, the method switch, d
 
 Gallery staging validates every referenced asset and copies only generated visual files and public metadata. Its default web export uses quality-95 WebP native tiles and a preview, omitting duplicate full canvases and pyramids; original lossless PNGs/pyramids remain in the generation artifacts. The final v3 hosting export separately uses audited AVIF copies to fit the service's archive limit: native 512-pixel tiles at quality 50/speed 6, 1024-pixel previews at quality 60 and 512-pixel display targets at quality 75. These display copies are lossy; scientific PNGs and latents remain unchanged. The final performance report embeds the export helpers, settings, file hashes and publication evidence. Running generic staging rebuilds the default WebP export. Use `--lossless` to stage originals as well. Latent checkpoints, model weights, training images, and unrelated source files are excluded. Node-local pyramids avoid building an exponentially large recursive bitmap.
 
-The private Site is configured in `web/.openai/hosting.json`; the Sites workflow manages its source repository and publication. This is a static gallery, not a live GPU generation service.
+The Site is configured in `web/.openai/hosting.json`; the Sites workflow manages its source repository and publication. This is a static gallery, not a live GPU generation service.
 
 ## Verification
 
