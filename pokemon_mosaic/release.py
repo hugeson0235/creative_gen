@@ -53,6 +53,7 @@ BUNDLE_SOURCES = (
 )
 V3_BUNDLE_SOURCES = (
     'pokemon_mosaic/contextual.py','pokemon_mosaic/data_v3.py',
+    'pokemon_mosaic/reuse.py','pokemon_mosaic/web_export.py',
     'scripts/pilot_contextual.py','scripts/assess_contextual_panels.py','scripts/monitor_gpu.py',
     'scripts/profile_batching.py',
     'recipes/checkpoint-panel-v3.json','recipes/background-sources-v3.json',
@@ -61,9 +62,13 @@ V3_BUNDLE_SOURCES = (
     'tests/test_contextual_pilot.py',
     'tests/test_training_foreground.py','tests/test_release_lineage.py','tests/test_release_pyramids.py',
     'tests/test_batching.py',
+    'tests/test_root_reuse.py','tests/test_web_export.py',
     'docs/DATA-v3.md','docs/RESULTS-v3.md',
+    'docs/RESULTS-v4.md',
     'docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md',
     'docs/superpowers/plans/2026-11-26-pokemon-contextual-v3.md',
+    'docs/superpowers/specs/2026-11-26-pokemon-nested16-design.md',
+    'docs/superpowers/plans/2026-11-26-pokemon-nested16.md',
 )
 
 
