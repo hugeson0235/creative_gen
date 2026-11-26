@@ -1,0 +1,569 @@
+{
+  "schema_version": 2,
+  "name": "gallery-v3",
+  "species": [
+    "charizard",
+    "venusaur",
+    "blastoise",
+    "alakazam",
+    "gengar",
+    "dragonite",
+    "butterfree",
+    "beedrill",
+    "pidgeot",
+    "vileplume",
+    "victreebel",
+    "poliwrath"
+  ],
+  "methods": [
+    "bootstrap",
+    "guided"
+  ],
+  "adapter": "models/pokemon-v3-foreground/pytorch_lora_weights.safetensors",
+  "catalog": "data/catalog.json",
+  "training_record": "models/pokemon-v3-foreground/training.json",
+  "dataset_metadata": "data/pokemon-v3/metadata.jsonl",
+  "dataset_provenance": "data/pokemon-v3/provenance.json",
+  "output_root": "artifacts/gallery-v3",
+  "report_root": "runs/gallery-v3",
+  "figure": "docs/figures/gallery-v3-comparison.jpg",
+  "site_output": "web/dist/data",
+  "pyramids": false,
+  "config": {
+    "seed": 42,
+    "steps": 30,
+    "guidance": 7.5,
+    "strength": 0.95,
+    "grid": 16,
+    "child_grid": 8,
+    "tile_size": 512,
+    "expansion_fraction": 0.0078125,
+    "max_nodes": 3,
+    "guidance_weight": 0.15,
+    "guidance_steps": 5
+  },
+  "prompts": {
+    "charizard": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "charizard": "Full body charizard, Pokemon, an orange dragon with two large green-webbed wings, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration",
+        "charmeleon": "Full body charmeleon, Pokemon, a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration",
+        "charmander": "Full body charmander, Pokemon, a small orange lizard with a rounded head, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "charizard": "an orange dragon with two large green-webbed wings, cream belly and flaming tail",
+          "charmeleon": "a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail",
+          "charmander": "a small orange lizard with a rounded head, cream belly and flaming tail"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3033,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "venusaur": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "venusaur": "Full body venusaur, Pokemon, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "ivysaur": "Full body ivysaur, Pokemon, a blue-green quadruped with a closed pink flower bud and broad leaves on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "bulbasaur": "Full body bulbasaur, Pokemon, a small turquoise quadruped with dark patches and a green plant bulb on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "venusaur": "a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back",
+          "ivysaur": "a blue-green quadruped with a closed pink flower bud and broad leaves on its back",
+          "bulbasaur": "a small turquoise quadruped with dark patches and a green plant bulb on its back"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3034,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "blastoise": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "blastoise": "Full body blastoise, Pokemon, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "wartortle": "Full body wartortle, Pokemon, a blue turtle with a brown shell, feathery ears and a fluffy white tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "squirtle": "Full body squirtle, Pokemon, a small blue turtle with a brown shell, cream belly and curled tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "blastoise": "a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders",
+          "wartortle": "a blue turtle with a brown shell, feathery ears and a fluffy white tail",
+          "squirtle": "a small blue turtle with a brown shell, cream belly and curled tail"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3031,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "alakazam": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "alakazam": "Full body alakazam, Pokemon, a yellow creature with a long mustache, brown torso and two silver spoons, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "kadabra": "Full body kadabra, Pokemon, a yellow creature with a long mustache, forehead star, brown torso and one silver spoon, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "abra": "Full body abra, Pokemon, a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "alakazam": "a yellow creature with a long mustache, brown torso and two silver spoons",
+          "kadabra": "a yellow creature with a long mustache, forehead star, brown torso and one silver spoon",
+          "abra": "a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3033,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "gengar": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "gengar": "Full body gengar, Pokemon, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "haunter": "Full body haunter, Pokemon, a floating purple ghost with a triangular head and two detached clawed hands, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "gastly": "Full body gastly, Pokemon, a floating black round head with large eyes and fangs surrounded by purple gas, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "gengar": "a round purple ghost with short limbs, a spiky back, red eyes and a wide grin",
+          "haunter": "a floating purple ghost with a triangular head and two detached clawed hands",
+          "gastly": "a floating black round head with large eyes and fangs surrounded by purple gas"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3034,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "dragonite": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "dragonite": "Full body dragonite, Pokemon, a stout orange dragon with legs, antennae, a cream belly and two small green wings, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "dragonair": "Full body dragonair, Pokemon, a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "dratini": "Full body dratini, Pokemon, a small blue serpentine dragon with a white belly and white ear fins, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "dragonite": "a stout orange dragon with legs, antennae, a cream belly and two small green wings",
+          "dragonair": "a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads",
+          "dratini": "a small blue serpentine dragon with a white belly and white ear fins"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3032,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "butterfree": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "butterfree": "Full body butterfree, Pokemon, a purple butterfly with large black-veined white wings and red eyes, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "metapod": "Full body metapod, Pokemon, a green angular crescent-shaped cocoon with two eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "caterpie": "Full body caterpie, Pokemon, a green caterpillar with a red antenna, yellow rings and large eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "butterfree": "a purple butterfly with large black-veined white wings and red eyes",
+          "metapod": "a green angular crescent-shaped cocoon with two eyes",
+          "caterpie": "a green caterpillar with a red antenna, yellow rings and large eyes"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3034,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "beedrill": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "beedrill": "Full body beedrill, Pokemon, a yellow and black striped bee with white wings and two long silver arm stingers, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "kakuna": "Full body kakuna, Pokemon, a yellow pointed cocoon with dark triangular eyes, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "weedle": "Full body weedle, Pokemon, a tan segmented caterpillar with a pink nose and white head horn, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "beedrill": "a yellow and black striped bee with white wings and two long silver arm stingers",
+          "kakuna": "a yellow pointed cocoon with dark triangular eyes",
+          "weedle": "a tan segmented caterpillar with a pink nose and white head horn"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3032,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "pidgeot": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "pidgeot": "Full body pidgeot, Pokemon, a large brown bird with a cream chest and long flowing red and yellow crest, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "pidgeotto": "Full body pidgeotto, Pokemon, a brown bird with a cream chest, red crest and red tail feathers, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "pidgey": "Full body pidgey, Pokemon, a small brown bird with a cream chest and dark eye markings, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "pidgeot": "a large brown bird with a cream chest and long flowing red and yellow crest",
+          "pidgeotto": "a brown bird with a cream chest, red crest and red tail feathers",
+          "pidgey": "a small brown bird with a cream chest and dark eye markings"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3032,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "vileplume": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "vileplume": "Full body vileplume, Pokemon, a blue plant creature under a huge red flower with five white-spotted petals, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "gloom": "Full body gloom, Pokemon, a blue plant creature with drooping eyes, a red spotted flower bud and dripping drool, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "oddish": "Full body oddish, Pokemon, a round blue plant creature with red eyes, feet and five green leaves on its head, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "vileplume": "a blue plant creature under a huge red flower with five white-spotted petals",
+          "gloom": "a blue plant creature with drooping eyes, a red spotted flower bud and dripping drool",
+          "oddish": "a round blue plant creature with red eyes, feet and five green leaves on its head"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3032,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "victreebel": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "victreebel": "Full body victreebel, Pokemon, a yellow pitcher plant with a wide pink mouth, sharp teeth, green leaves and a long vine, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "weepinbell": "Full body weepinbell, Pokemon, a yellow bell-shaped plant with a wide pink mouth, green leaf arms and a brown stem hook, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "bellsprout": "Full body bellsprout, Pokemon, a thin yellow bell-shaped flower with a pink mouth, green leaf arms and brown stem legs, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "victreebel": "a yellow pitcher plant with a wide pink mouth, sharp teeth, green leaves and a long vine",
+          "weepinbell": "a yellow bell-shaped plant with a wide pink mouth, green leaf arms and a brown stem hook",
+          "bellsprout": "a thin yellow bell-shaped flower with a pink mouth, green leaf arms and brown stem legs"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3031,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    },
+    "poliwrath": {
+      "profile": "pokemon-contextual-v3",
+      "version": 1,
+      "species": {
+        "poliwrath": "Full body poliwrath, Pokemon, a muscular blue frog with a white spiral belly, narrowed eyes and white fists, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "poliwhirl": "Full body poliwhirl, Pokemon, a blue round frog with a white spiral belly, large eyes and white glove hands, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "poliwag": "Full body poliwag, Pokemon, a small blue round tadpole with a white belly bearing a black spiral and a translucent tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+      },
+      "negative_prompt": "text, watermark, signature, cropped body, malformed anatomy, blurry, multiple characters, flat color background, color swatch, monochrome background",
+      "tile_context": {
+        "version": 1,
+        "rule": "generated-crop-rgb-v1",
+        "scenes": {
+          "forest": "a leafy forest clearing, textured earth, tree trunks and dappled sunlight",
+          "lake": "a lake shore, rippling blue water, pebbles, reeds and distant green hills",
+          "meadow": "an alpine meadow, flowers, green slopes, distant mountains and cloudy sky",
+          "coast": "a rocky coast, layered gray stones, blue sea foam and cloudy sky",
+          "desert": "a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains",
+          "ruins": "ancient stone ruins, mossy masonry, textured paths and trees in soft twilight"
+        },
+        "features": {
+          "poliwrath": "a muscular blue frog with a white spiral belly, narrowed eyes and white fists",
+          "poliwhirl": "a blue round frog with a white spiral belly, large eyes and white glove hands",
+          "poliwag": "a small blue round tadpole with a white belly bearing a black spiral and a translucent tail"
+        },
+        "foreground_protection": 0.9
+      },
+      "target_seed": 3031,
+      "tile_batching": {
+        "version": 1,
+        "size": 4
+      }
+    }
+  },
+  "lineage": [
+    {
+      "adapter": "models/pokemon-v3/pytorch_lora_weights.safetensors",
+      "training_record": "models/pokemon-v3/training.json",
+      "adapter_sha256": "eab2a2fee700243f9836250a8b484c3c764b97918c1520f669d3ed3c1f751872",
+      "training_record_sha256": "b4ee996b9c5df35495cdd0160ec259081c8342d8fb95c86100672e9e6cfd54e6"
+    },
+    {
+      "adapter": "models/pokemon-v2-extra/pytorch_lora_weights.safetensors",
+      "training_record": "models/pokemon-v2-extra/training.json",
+      "adapter_sha256": "88076357e2f3f8b257193fa332fe6ea0f166e97eda4d6a85749c206731759862",
+      "training_record_sha256": "f2c90d067e63918c59651c71e6fa0b95aaa33a739c8541337e728424ce6c8b27"
+    },
+    {
+      "adapter": "models/pokemon-v2/pytorch_lora_weights.safetensors",
+      "training_record": "models/pokemon-v2/training.json",
+      "adapter_sha256": "8ecf5174e08336b049fa9d3b448d416569583d1b66707d2fc082242f918ad798",
+      "training_record_sha256": "8cce35c7b948c2e12a09b93f54d2f3842aa97860db64aec796f4b20e155e3728"
+    },
+    {
+      "adapter": "models/pokemon-starters/pytorch_lora_weights.safetensors",
+      "training_record": "models/pokemon-starters/training.json",
+      "adapter_sha256": "9552c12b8383ca977f79bb136a8e19f31463e3f8df9fdc415ddf6a9db92a654e",
+      "training_record_sha256": "22c878244033cc51e5b8244e3f25415dbbd63311f480ce59d6b33079e61e6678"
+    }
+  ],
+  "evidence_files": {
+    "data/pokemon-v2/metadata.jsonl": "63b5b24a4fc2d56e95bfb6d78c80bf5a9298a4e6c5b8b358ce62bbcf4b7146d9",
+    "data/pokemon-v2/provenance.json": "a1748c8d5b2ebe74057e4739dd06820e3c36edaf1045c102243ed1f9f2c928e3",
+    "data/pokemon-v3/metadata.jsonl": "0242cbb55c73f054737390a42b9d01f47d87cd4c2f1f806b50c12e4a207fd67c",
+    "data/pokemon-v3/provenance.json": "648e10a09071dc7114d1bb6d15d1381f2d1883ee541e7f2e8d2620b50b7447d1",
+    "data/pokemon-v3/source/LICENCE.txt": "552687c669af07559413189ef237b023bd1e37de65639aaacfe299c6c685a70b",
+    "data/pokemon-v3/source/LICENCE.txt.download.json": "a53d4fdd670bc7d9567e24669a487428bde64a8e774435896b0e30931fa34222",
+    "data/pokemon-v3/source/backgrounds/coast.commons.json": "3c959d2c72f54c9176119a6e15c444b323d1201d41d8b67f3e31f98af756b02a",
+    "data/pokemon-v3/source/backgrounds/coast.jpg.download.json": "e08139b9602a016f0bc818f277566edc3749aaa674b6b335573835cb10b5918e",
+    "data/pokemon-v3/source/backgrounds/desert.commons.json": "6434f86927635cd8e80397ae4db682d40f10c15d309e2b2605bb1f8597e8e3c9",
+    "data/pokemon-v3/source/backgrounds/desert.jpg.download.json": "76ae0b0a799fb85437cfa991225147b7951c9bdf69fb590a25c9c4d71bff97f2",
+    "data/pokemon-v3/source/backgrounds/forest.commons.json": "1426250df2d98febf1350e978635bd70b0ce9ccab6bce0f4aefe3b08327d9647",
+    "data/pokemon-v3/source/backgrounds/forest.jpg.download.json": "0416b9ecc9073aad32a6ac0751169b6495aaaf54aa3529cb12c336ae20182cc4",
+    "data/pokemon-v3/source/backgrounds/lake.commons.json": "a63eb2a8edfb8f47b08e45a839558a9692ff435d5ab1f3340699f01b7795a9b7",
+    "data/pokemon-v3/source/backgrounds/lake.jpg.download.json": "389d278740592edea8ea8550fa4d1b9e934022a8c5ba657ac507641ec7012441",
+    "data/pokemon-v3/source/backgrounds/meadow.commons.json": "314f5cf934466911a7c87fb674cd4d1e9f199e6e97b106ea352c6069c74665ef",
+    "data/pokemon-v3/source/backgrounds/meadow.jpg.download.json": "0b4662d86c0697cc0fe67a5beeb68b28d8a69e3a3842ac571ef1aa30bc52eebf",
+    "data/pokemon-v3/source/backgrounds/ruins.commons.json": "a313c6ca9c80fa6b2f2439e5c36bc064b402e1444d7eb944e2c97a0faf7b1a71",
+    "data/pokemon-v3/source/backgrounds/ruins.jpg.download.json": "d08ed17993a4cbb9fb6a15dfc8780371841160dd9f6309aa4b8cd83866ab52ab",
+    "data/pokemon/metadata.jsonl": "d1866c70b69ce37bd4eb7901d1c588e376b20df5055aca9c5bdc63088fa38fdd",
+    "data/pokemon/provenance.json": "d23066e6e8b84b59a1abe6ccc9560d4177e01e94fb97ded6d41022c0f3e0ef29",
+    "models/pokemon-starters/dataset-validation.json": "b27ceb218bdc8dc86fe0fa0b14817033743cfe89417b788a9b8b93723bbc9a5a",
+    "models/pokemon-starters/loss.jsonl": "327d63077025c16f9be075a132e2997be434b59867dd3b828cbd72d706afc01f",
+    "models/pokemon-starters/training.json": "22c878244033cc51e5b8244e3f25415dbbd63311f480ce59d6b33079e61e6678",
+    "models/pokemon-v2-extra/loss.jsonl": "0750d8d0461c28b49c0b7e44c408b8f32103521be07bfa4df502612e0fca3651",
+    "models/pokemon-v2-extra/training.json": "f2c90d067e63918c59651c71e6fa0b95aaa33a739c8541337e728424ce6c8b27",
+    "models/pokemon-v2-selected/selection.json": "954fc808fa78437e80c37bdb12ed5add8a28d848860eadb9b2c1e7e765919b84",
+    "models/pokemon-v2/loss.jsonl": "3a62184f8318c3a6d6028ef8be9c8a8d1d7af6223b69d75be6403c17cba72d75",
+    "models/pokemon-v2/training.json": "8cce35c7b948c2e12a09b93f54d2f3842aa97860db64aec796f4b20e155e3728",
+    "models/pokemon-v3-foreground/loss.jsonl": "36b2179ddc311d6eb3f6f480ae22c01f403c75598f9863d5e3c332493527fef3",
+    "models/pokemon-v3-foreground/selection.json": "14b63e3db54b0684730a0275f3a291f949e19ffc66f994b4a536a38d48363329",
+    "models/pokemon-v3-foreground/training.json": "1b371790b46a43602e737eb07156d3f05a5c073abbbd17c02054b0069ca4a74f",
+    "models/pokemon-v3/loss.jsonl": "c763cddd46a99433e6124621fce8691933b35c603cfaa5c7083d94a3cde2c0c6",
+    "models/pokemon-v3/training.json": "b4ee996b9c5df35495cdd0160ec259081c8342d8fb95c86100672e9e6cfd54e6",
+    "recipes/background-sources-v3.json": "7f7a3d9508b075aa0deeb53ec8b758466092860a1a1077c5d51aafa2b0cdc15c",
+    "recipes/checkpoint-panel-v3.json": "866facfd42a44f621b0744dcf5562f730a077492db0728c95b97dc1ea859773f",
+    "recipes/root-candidates-v3.json": "f91e25d84c3d1416616258f585225ddb0632f9a32f880f676d668bb2a4e604dd",
+    "runs/batch-profile-v3/foreground-6000-fresh/profile.json": "fdbca28a196feec9c8dc9d90ee58d0b19b674143fc9a067d942e9d0a5b25adad",
+    "runs/batch-profile-v3/foreground-6000/profile.json": "5a31b5a9b937745d0f0f98ff891b0ecf336a77b05fe4e47c9ca19f3749c53c5e",
+    "runs/batch-profile-v3/plus-6000/profile.json": "0e3791abe480c68ae47af5e1c018e100967d875c7ca8e5afb434511a3a18b2ae",
+    "runs/batch-profile-v3/plus-6000/review.json": "56b6bf818ec27d3ceb7494d8c57e9bf88f4772c3c8912519f6263fc3a69ec118",
+    "runs/batch-profile-v3/plus-6000/selected-parent-resume-review.json": "3006d78e813cb0657bde55d259c975c5af833f98984b54e9782d27545eddc0e5",
+    "runs/batch-profile-v3/selected-profile-review.json": "9a601847f6c8ac9b4e651a9fd43aba7be4832b21f28f24d35e7d1a36f0028202",
+    "runs/data-v3/background-records.json": "848dea3b10f28b036e4a43fe3932be6abaa836b7a924f4b41f27c51c283f7b7a",
+    "runs/data-v3/foreground-training-audit.json": "336b65ae925d1fa603a802c7c29be43bb6584985e295425fcaab6b0d63e819be",
+    "runs/data-v3/foreground-training-preflight.json": "c96120c367e02c309585b48c5d72f9ff65b434db5d1b9ec67e1f9bf95aef55f6",
+    "runs/data-v3/tokenizer-audit.json": "5e91ab718c2a372428afc376d7499b7de66d18356a0a61928e16836556fa4bfd",
+    "runs/data-v3/training-audit.json": "c40152114eddfa9a8b15b85dfed729031e9c4620459fd179b689057f68a461dc",
+    "runs/data-v3/training-preflight.json": "13a4c30165841f44a98b00b7435e26eae7f798b2e5b47154e744a12082e9727f",
+    "runs/data-v3/validation.json": "940f044a0bb3b6bedf7ccafd72c00b851fe693658e6f5a7f78a405fbb9cfdf3b",
+    "runs/gallery-v3/curated-prompt-plans.json": "0754a3179ea2874de8a7d62ad711721dc46ae0233b5e9d537419407916a0fbc3",
+    "runs/gallery-v3/pilot-prompt-plans.json": "7bd2ee6a4edc255ab9f76c286d006cf0514a5ca0fc4a18aca94c7a083cd18748",
+    "runs/gallery-v3/root-selection-preflight-review.json": "0e2ededc0ec9217abcadeff1f83b02635c85951a81ed2a9d2d7345a67d77a4f6",
+    "runs/gallery-v3/root-selection.json": "a89088a8089bdf7c3cc792650b6fbb5e593601e071cb94956a5ba94378bd33ad",
+    "runs/gallery-v3/root-target-reuse.json": "c8c88441a3cee1567c58cd809670683fe0e9a667f3edd8869d050f1fa89af53c",
+    "runs/gallery-v3/settings-selection.json": "0a079a25b4248e288f4488f142d5bca9c574cf52cb0504b68d637a621662bfb2",
+    "runs/panels-v3/assessment-baseline/texture-metrics.json": "88c732d752d3cd269c31f4d823a56fc0e98645ee8a58c8a37c20b7f1f36a7345",
+    "runs/panels-v3/assessment-foreground/texture-metrics.json": "951db325e0f35a6a8ecb49c59b866000d9895cf42b612224bba85a069addcae8",
+    "runs/panels-v3/assessment-plus1000/texture-metrics.json": "d111b4067a8b66f41e26e9ae615dd5efe0f8eec5d05eb8e9bf7f29f1ca9c9cf6",
+    "runs/panels-v3/assessment/texture-metrics.json": "2fc67094259b8a95e413b5da8ef715141152b0f8bdb14d0d55a2659e4a593142",
+    "runs/panels-v3/baseline-6300/panel.json": "b36487efa1dc74c14f530ff84c756654562d063555f5252bbcea792f34246cd6",
+    "runs/panels-v3/baseline-6300/visual-review.json": "96891e2d86c91e65bc5228b2e9a369fb3f8db3ce116b5eb09464cde902e98019",
+    "runs/panels-v3/cuda-diagnosis.json": "0b66c700ba6dc71b962b9433b324a7eabff7aa1a801ccebe9e8356fe66daeec4",
+    "runs/panels-v3/foreground-3000/panel.json": "40457277f295518802cd7aafc24ed4c9ce0f1769180922df3e7949a3a6dd6385",
+    "runs/panels-v3/foreground-3000/visual-review.json": "5a95b89d73fcc48bff4b758447a732e62ff6bd628404a7669be5e8211c9691e0",
+    "runs/panels-v3/foreground-6000/panel.json": "b6d3300c7dd027209d158ddd3c77d1ec5b5b9eec34f36e17470cb5c8a41bffd6",
+    "runs/panels-v3/foreground-6000/visual-review.json": "7d671c54b782f8809a660df04b467d11950ae72104011c4e3e5ca494dd2adb59",
+    "runs/panels-v3/foreground-continuation-recommendation.json": "359b4ca231cc910da9417afea8f0ce3b43b56bc0080a774e4a63a6d886f4097d",
+    "runs/panels-v3/foreground-final-recommendation.json": "aeb7b006b4d32d1b6f56b7f937af6d2efa656111ef0a8a6cf9eadabb921ac98f",
+    "runs/panels-v3/foreground-queue.json": "d248709023d01b80b8928a00f4ac986ba4fd3db5efba82bace357817bb573053",
+    "runs/panels-v3/plus-1000/panel.json": "701b7ca6ebf1ffffde592a8a6ef58fcf430e6f6830edc1df3078f3b205a87595",
+    "runs/panels-v3/plus-1000/visual-review.json": "527dd8242410825be080420a8d69a7aff05350f8e29f306c98485f1b53c5372a",
+    "runs/panels-v3/plus-3000/panel.json": "ff0f6583e1dfab42c46ba25615ea53bd6f1e56c3119289393e3f540df436cc0c",
+    "runs/panels-v3/plus-3000/visual-review.json": "e2a1dd7eb183f032108502f07b871405deefb59c3e01d24182a7afb26a02a744",
+    "runs/panels-v3/plus-6000/panel.json": "5810aa54ac8bfe12f45852a314ede89f78feb03d750feff0719ee4abfabd0b09",
+    "runs/panels-v3/plus-6000/visual-review.json": "1e3bef96cf967a2750c9950344a3cbc7b3acce6a0312bfd4baa5c37faa296e5f",
+    "runs/pilot-v3/baseline-6300/pilot.json": "23f6c844826d74f3a70149f58e5bb8470b3a9fc51e9e77174d8ae441dc447a0d",
+    "runs/pilot-v3/foreground-selected/pilot.json": "dac7f5dd8f3f8660dd46a9f1c2cf3b7d8ecf67c961f9cbc536eaa0c82e9ee26c",
+    "runs/pilot-v3/foreground-selected/visual-review.json": "74d0c32725bbd50634c5cd78e9dd724c2e620b0a7d93f4968fe83372b28b105c",
+    "runs/root-candidates-v3/foreground-6000/curation-review-a.json": "8fc65610cbeffeec4784e35583c37c6a4b94d5820f06eeadd199ae5ef8f442a7",
+    "runs/root-candidates-v3/foreground-6000/curation-review-b.json": "d452ae1c5a8710a41a936a276913df2d0a98cf29639a704849a69a166c29f015",
+    "runs/root-candidates-v3/foreground-6000/panel.json": "527ec1b4a48a323e38fd655a680838f38c6b08f7e3b28ea3cfb7275c90429644",
+    "runs/root-candidates-v3/plus-6000/curation-review-a.json": "5c5574adff753f605e8344711c46b77d5932aea270ba830196e9009979cfad2e",
+    "runs/root-candidates-v3/plus-6000/curation-review-b.json": "13a05d4c8df1901f5d1aa4b22cf4af6e1409acb18d2e91647806704cdd0181ef",
+    "runs/root-candidates-v3/plus-6000/panel.json": "de4d1bb704c2c56d1db8a1fa6a686c133ec2f5c4d793bc868c82b3559976acf6",
+    "runs/v3-batching-review.md": "2966ff2199428b693b7b7b12a66d3abd46d0bec87fd4cd061e4a7c462418d606",
+    "runs/v3-curated-pilot-report.md": "c927991c769cf77decc56e97500dff544ac7daa8fc0a2f7c995a9c42a8a812a6",
+    "runs/v3-final-code-review.md": "3c59288f547dab19d60d9ef948836a8b1a64cc0c9ff48e5ff17e43035ef2e343",
+    "runs/v3-lineage-review.md": "d3c999ba5c255826d78e46360d25a9ffbc1c06629cb750f405144ade0570ebba",
+    "runs/v3-release-final-preflight-review.md": "f9578d1842f24d6092d4b014b04578eb3f1b8cc9e96ee19e3c4a9de039490088",
+    "runs/v3-selected-parent-regressions-report.md": "adffa407fb58253827635f580bb3a978aff527cbca5090e5bed6ab06d905eb31",
+    "runs/v3-source-verification.json": "67b1ec5382e55550b36a095f977b98018d51200317b760da9718b2358b84abbe",
+    "runs/v3-trainer-report.md": "6ad4649fe3b418b2f8e7e272b1a68c0b02ba1f476860fc2cb64535933788b8d0",
+    "runs/v3-viewer-review.md": "542f49d31273afdf3fdd1c2b07426714ba96b8a36d97d0d95ab9c6f14ed517a8"
+  },
+  "adapter_sha256": "6321e900d4b5900c56af693d911cc68f8fd0e4aef64e6664d99238d0b7be6eaa",
+  "catalog_sha256": "716087eab1437a5998a821bece7b58472d03e60433d98e1ea2c8ed394cbdb91c",
+  "training_record_sha256": "1b371790b46a43602e737eb07156d3f05a5c073abbbd17c02054b0069ca4a74f",
+  "dataset_metadata_sha256": "0242cbb55c73f054737390a42b9d01f47d87cd4c2f1f806b50c12e4a207fd67c",
+  "dataset_provenance_sha256": "648e10a09071dc7114d1bb6d15d1381f2d1883ee541e7f2e8d2620b50b7447d1"
+}

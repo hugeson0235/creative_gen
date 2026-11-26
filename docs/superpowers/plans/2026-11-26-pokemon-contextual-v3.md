@@ -4,67 +4,84 @@
 
 **Goal:** Deliver twelve evolution lines under both methods at 16×16, with further actual training and varied contextual backgrounds.
 
-**Architecture:** Extend the existing SD2/rank-8 pipeline with contextual training data and hash-bound per-tile scene controls. Retain native512 sampling, sparse recursive anchors, immutable release recipes and the existing private viewer.
+**Architecture:** Extend the existing SD2/rank-8 pipeline with contextual training data and hash-bound per-tile scene controls. Retain native 512-pixel sampling, sparse recursive anchors, immutable release recipes and the existing private viewer.
 
-**Tech Stack:** existing pinned Python/PyTorch/Diffusers/Pillow/CairoSVG and static JavaScript.
+**Tech stack:** existing pinned Python/PyTorch/Diffusers/Pillow/CairoSVG and static JavaScript.
 
-**Spec:** `docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md`; original approved architecture remains authoritative.
+**Spec:** `docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md`; the original approved architecture remains authoritative.
+
+**Current state:** Tasks 1–4 are complete. The selected model, root choices, pilot/profile controls and release recipe are frozen. Task 5 remains pending: no complete v3 gallery, final served-browser QA, publication or research bundle is claimed.
 
 ## Global constraints
 
-- Pinned SD2 base and self-trained adapter only; no source image at inference.
+- Use the pinned SD2 base and self-trained adapter only; no source image enters inference.
 - Preserve v1/v2 assets, hashes, bundles and default legacy behavior.
-- Root16 / child8 / tile512 / expansion_fraction0.0078125 / max_nodes3; both methods for twelve roots.
-- Website colors and owner-private Site identity remain unchanged.
+- Use a 16×16 root, 8×8 children, 512-pixel tiles, expansion fraction 0.0078125 and at most three nodes per recipe; include both methods for twelve roots.
+- Preserve website colors and the same owner-private Site identity.
+- Keep one GPU compute owner on the tested host; retain valid saved tiles and anchors during resume.
 
 ## Review focus
 
-- New masks and loss configuration must not silently invalidate old resume identities.
+- New masks and loss controls must preserve old resume identities when absent/defaulted.
 - Context rules must resolve identically during generation, resume and verification.
-- Generic ancestry must reject omitted/mismatched stages and archive all required weights.
-- Large-grid pan/zoom must bound decoded caches and prevent stale async commits.
-- Scene diversity must not be mistaken for validated local species identity.
+- Generic ancestry must reject omitted/mismatched stages and archive all required weights and loss records.
+- Large-grid pan/zoom must bound decoded caches and prevent stale asynchronous commits.
+- Scene diversity and texture statistics must not be mistaken for validated species identity.
+- Literal prompts and seeds bind selection inputs; actual generated hashes bind outputs without a bitwise regeneration guarantee.
 
-### Task 1: Contextual data and prompts
+### Task 1: Contextual data and prompts — complete
 
-Create `pokemon_mosaic/contextual.py`, `pokemon_mosaic/data_v3.py`, `recipes/background-sources-v3.json` and focused tests. Contextual module exports `FAMILIES_V3`, `FEATURES_V3`, a literal prompt-plan factory and pure deterministic per-tile resolution. Dataset preparation accepts pinned depiction bytes and six verified background records, produces two subject sizes, exact alpha masks, captions, source/composite hashes and provenance. Assert all36 stages/108 distinct depictions, unchanged opaque foreground colors, varied background pixels, deterministic crops, balanced counts, unsafe-source rejection and legacy v2 preservation.
+Implemented `pokemon_mosaic/contextual.py`, `pokemon_mosaic/data_v3.py`, `recipes/background-sources-v3.json` and focused tests. Contextual plans contain literal stage features and deterministic per-tile scene resolution. Actual preparation uses six licensed/pinned landscape photographs, preserves opaque character colors, and records original depictions, aligned native-alpha masks, scene crops, sizes, captions and source/composite hashes.
 
-- [x] Watch focused tests fail, implement and pass them; visually inspect actual data contact sheets.
-- [x] Prepare actual dataset and fixed36-species checkpoint panel.
+- [x] Observe focused test failures, implement and pass them; inspect actual source/contact sheets.
+- [x] Prepare the balanced actual dataset: 36 stages, 108 distinct original depictions and 1,296 composites/masks, with 2,592 cached flip variants.
+- [x] Audit same-size L masks, source safety, deterministic preparation and pinned-tokenizer captions: maximum 52 of 77 tokens, zero truncation.
+- [x] Prepare the literal matched 36-species panel and contextual predecessor plans.
 
-### Task 2: Foreground-aware continuation
+### Task 2: Foreground-aware continuation — complete
 
-Modify `pokemon_mosaic/train.py`; add `tests/test_training_foreground.py`. Add `foreground_weight` default1 with legacy config serialization; nondefault2 requires validated same-size native alpha masks and hashes. Cache downsampled masks with identical flip transform. Loss is normalized weighted per-pixel denoising MSE; tests pin mask alignment, valid empty/full masks, 2:1 influence, rejected mask mutation, exact default loss and legacy resume identity.
+Implemented normalized native-alpha-weighted denoising MSE, validated mask hashes and aligned image/mask flips. The default weight 1 retains legacy identity/loss behavior. Nondefault training weights validate and cache area-downsampled masks. Focused tests cover alignment, empty/full masks, weighting, mutation rejection and legacy resume/config behavior.
 
-- [x] RED→GREEN focused training tests, then full source suite.
-- [x] Train actual6,000-update continuation from selected6,300; retain every1,000 checkpoint and finite loss/gradient records.
-- [ ] Complete the evidence-driven additional6,000-update foreground12 continuation from actual12,300, then compare matched36-stage panels before final selection.
+- [x] Pass focused training tests and the integrated source suite.
+- [x] Complete 6,000 actual updates from the 6,300-update v2 parent at foreground/background weights 2:1, learning rate 5e-5 and seed 2028; cumulative count 12,300.
+- [x] Complete the bounded second 6,000 updates from that model at weights 12:1, learning rate 5e-5 and seed 2029; cumulative count 18,300, or 12,000 updates since v2.
+- [x] Audit both stages: each has 6,000 consecutive finite loss/gradient records, zero skipped updates, 256 finite/updated adapter tensors and six valid checkpoints. Recorded stage times are 2,312.47 and 2,169.31 seconds, with documented caching/checkpoint and first-stage pause/probe effects.
+- [x] Inspect all 72 native images from the two foreground-12 panels against earlier matched controls. Select `models/pokemon-v3-foreground` as the stronger prototype, retaining documented stage/anatomy errors and opposing regressions.
 
-### Task 3: Tile controls and complete release ancestry
+Training records and audits are complete. Increasing foreground weight is not isolated from the additional updates and changed seed, and the selected model is not a formal recognition result or a canonical-perfect generator.
 
-Modify core/diffusion/generation/verifier/release only through optional versioned controls. Add tests for old hash stability, context-dependent actual tile prompt identity, crop/control validation, geometric foreground-protection gradient behavior, changed-control resume rejection, and arbitrary complete warm-start chains. Package new sources and all ancestors explicitly. Actual generation must pass controlled16×16 crop pilots before the full release is frozen.
+### Task 3: Tile controls and complete release ancestry — complete
 
-- [x] RED→GREEN contracts and full suite.
-- [ ] Compare checkpoints and pilot settings; freeze selected adapter/prompt/seed/evidence hashes in `recipes/gallery-v3.json`.
+Implemented optional versioned context, geometric center protection, fixed-group UNet batching, pyramid control and complete warm-start lineage packaging. Legacy behavior/hashes remain stable when new controls are absent. Context prompts and controls participate in generation, resume and verification identities; per-item VAE guidance and final decode remain serial.
 
-### Task 4: Bounded 8192px viewer
+- [x] Pass contract, ancestry, resume, batching and default-compatibility tests. The source QA record reports 184 Python and 20 viewer tests passing.
+- [x] Generate and review the final 96 root candidates: twelve roots × two scenes × four seeds. Record twelve choices and exact literal plans in `runs/gallery-v3/root-selection.json` and `runs/gallery-v3/curated-prompt-plans.json`.
+- [x] Complete the 80-tile native selected-root pilot for Charizard/desert/3033 and Poliwrath/lake/3031. Select strength 0.95, guided weight 0.15 and geometric protection 0.9 as a cross-crop compromise; preserve remaining flame/eye/limb/ring failures.
+- [x] Profile the final adapter in two actual processes at singleton and batch 4. Batch-4 means are 2.192–2.194 seconds per four bootstrap tiles and 4.756–4.765 for guided; peak allocation/reservation is 2.890/3.969 GiB and 7.788/9.707 GiB respectively. These are limited sampling/decode probes, not full-gallery or total-device measurements.
+- [x] Record fixed-shape bootstrap repeatability, singleton-versus-batch differences, and nonbitwise guided repeats/fresh-process results. Record small Poliwrath root drift and reuse actual pilot root latents in the shared production target cache.
+- [x] Freeze `recipes/gallery-v3.json`, selected adapter/prompts/seeds/settings and 93 metadata evidence files. Canonical release identity: `51815d994435fdff47e459133c9c38ab9556f0067eb596cb0a8db4edbc235c20`.
 
-Modify `web/dist/viewer.js` and renderer tests after native Site source opening. Bound decoded tile cache at64–96 and active detail requests at6–8; preserve visibility priority and stale response protection. Tests explore a synthetic16×16 manifest, pan beyond cache capacity, return/refetch, and resolve stale requests after selection changes.
+The frozen plan contains 24 recipes, 72 nodes and 9,216 tiles, with batch 4 and pyramids disabled. Both methods share each cached root target. Charizard's pilot target matches its candidate exactly; Poliwrath's image/latent hashes differ slightly despite identical prompt/seed, with approximately 1.08/255 mean absolute channel difference. Other roots are cached once on first production generation. Candidate hashes remain selection evidence; actual production hashes must be checked separately.
 
-- [x] RED→GREEN renderer tests, then all viewer tests.
+### Task 4: Bounded 8192-pixel viewer — complete
 
-### Task 5: Actual gallery and delivery
+Updated the viewer after opening the native Site source. It retains at most 64 decoded tile references and eight active detail requests, prioritizes the current viewport and rejects stale request completions. Tests cover a synthetic 16×16 manifest, panning beyond capacity, return/refetch and selection changes. Website colors remain unchanged.
 
-- [ ] Profile actual native512 peak memory; render24 complete recipes /72 nodes /9,216 tiles in retained sessions with resume and progress evidence.
-- [ ] Verify every artifact and shared root; inspect representative native root/child tiles for all12 lines.
-- [ ] Stage generated assets, create matched comparison figure, run complete24-pair browser QA and fresh whole-change review.
-- [ ] Publish only final verified tree to the same private Site using staged source transfers below64MiB per push.
-- [ ] Write actual `docs/DATA-v3.md` / `docs/RESULTS-v3.md`, validate archive CRC/payload hashes/extracted preflight, commit source/docs and stop owned preview/GPU processes.
+- [x] Pass renderer regressions and all viewer tests.
+- [x] Complete separate read-only asynchronous request/cache review.
 
-## Progress
+### Task 5: Actual gallery and delivery — pending
 
-Initial v3 recon is complete. Prior v2 actual times imply approximately3.6–6.8 hours for the expanded guided lane before changes; this is an estimate, not a completed run. GPU is idle and the existing feature branch is clean. No new integration branch or approval gate is needed for this requested iteration.
+The model, selection, native crop pilot and fresh-process profiling are complete. Final production and delivery still require:
 
-The implementation and actual1,296-composite dataset are committed in72e3420. Independent reviews passed150Python/18viewer tests, with exact legacy training/run identities retained. Training6000additional updates is running with masks2:1 from the6300parent; fixed36baseline and28tilecrop pilot are complete. A subsequent optional `pyramids:false` extension passed154Python tests and removes unused exports. Fixed-group UNet batching is being implemented and requires actual GPU profiling before production selection. Native512 output and serial per-item VAE guidance/decode remain required.
+- [ ] Render all 24 recipes / 72 nodes / 9,216 tiles in retained sessions, with resume and actual timing/device-memory evidence.
+- [ ] Verify every artifact and shared target/child anchor; inspect batched native root/child tiles for all twelve lines and exercise actual selected-adapter interruption/repair behavior.
+- [ ] Stage generated assets, create the matched comparison figure, run complete 24-pair browser QA and a fresh whole-change review.
+- [ ] Publish the verified tree to the same private Site using staged source transfers below 64 MiB per push.
+- [ ] Finalize gallery measurements in `docs/RESULTS-v3.md`, validate ZIP CRC/payload hashes and extracted reproduction preflight, commit source/docs and stop owned preview/GPU processes.
 
-The first contextual stage completed6,000 finite/unskipped updates at foreground2, actual cumulative12,300. Full matched native-image review rejected both+3000/+6000 for final selection despite richer scenery: defining wings/flames, plant stages, crests and spirals remained unreliable. A bounded second6,000-update stage is running at foreground12, same data/LR5e-5, seed2029, initialized from actualv3; planned cumulative18,300. This is an objective adjustment supported by image evidence, not a claim that additional steps guarantee recognition. CPU input preflight passed identity21908df904ed5ea0423e27b20a277716b731e320cc5db20b094c42d35b7902bc.
+## Progress and evidence
+
+Completed training, selection and probes are documented in `docs/DATA-v3.md` and `docs/RESULTS-v3.md`. The selected adapter is `models/pokemon-v3-foreground/pytorch_lora_weights.safetensors`, SHA256 `6321e900d4b5900c56af693d911cc68f8fd0e4aef64e6664d99238d0b7be6eaa`. Its actual training identity is `21908df904ed5ea0423e27b20a277716b731e320cc5db20b094c42d35b7902bc`.
+
+The frozen evidence includes both finite-training audits, six matched fixed panels and native reviews, both 96-candidate panels/reviews, the selected 80-tile pilot, original/fresh final-adapter profiles, root/settings selection and actual root-target reuse. These are curated training-domain and engineering observations, not independent recognition validation. Full-gallery completion, visual acceptance, browser coverage, publication and archive validation must be recorded only after the corresponding Task 5 work finishes.
