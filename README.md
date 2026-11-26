@@ -13,7 +13,7 @@ The browser reads exported images. It does not run diffusion or call a commercia
 
 The selected v3 adapter completed **18,300 cumulative updates: 12,000 more than v2**. The first 6,000-update continuation used foreground/background loss weights 2:1 and seed 2028; the second used 12:1 and seed 2029 on the same data. Both completed with finite losses/gradients and zero skipped optimizer updates. Recorded training times were 2,312.47 and 2,169.31 seconds, including caching and checkpoint writes; the first also includes diagnostic pause/probe effects. [V3 results](docs/RESULTS-v3.md) records the audits, model selection, measured performance and limitations.
 
-The frozen [v3 recipe](recipes/gallery-v3.json) covers Charizard, Venusaur, Blastoise, Alakazam, Gengar, Dragonite, Butterfree, Beedrill, Pidgeot, Vileplume, Victreebel and Poliwrath under both methods. Each planned root has a 16×16 grid of native 512-pixel tiles at 8192×8192; two selected tiles open into 8×8 child mosaics. The **planned** matrix contains 24 recipes, 72 nodes and 9,216 tiles, with pyramids disabled. Rendering, final gallery/browser QA, publication and the research ZIP are still pending.
+The frozen [refined v3 recipe](recipes/gallery-v3-refined.json) covers Charizard, Venusaur, Blastoise, Alakazam, Gengar, Dragonite, Butterfree, Beedrill, Pidgeot, Vileplume, Victreebel and Poliwrath under both methods. Each planned root has a 16×16 grid of native 512-pixel tiles at 8192×8192; two selected tiles open into 8×8 child mosaics. The **planned** matrix contains 24 recipes, 72 nodes and 9,216 tiles, with pyramids disabled. Rendering is in progress; final gallery/browser QA, publication and the research ZIP are pending. The earlier [v3 recipe](recipes/gallery-v3.json) and its unsuccessful large-image trial remain preserved.
 
 [Contextual data preparation](docs/DATA-v3.md) records **36 species, 108 original depictions, six pinned landscape photographs and 1,296 composites** with aligned native-alpha masks. Three depictions per species are reused across scenes and sizes; composites and flips are augmentation, not independent examples or a validation holdout. Opaque character colors are preserved. The normalized weighted denoising loss gives native-alpha foreground pixels greater influence than background pixels.
 
@@ -40,7 +40,9 @@ The actual training stages used these settings. For fresh retraining, choose new
 
 The original first stage loaded `models/pokemon-v2-selected`; the command uses its byte-identical `pokemon-v2-extra` parent with its adjacent loss log. The selected final weights are `models/pokemon-v3-foreground/pytorch_lora_weights.safetensors`. A full native review of the two foreground-stage panels covered 72 images against earlier matched controls. Twelve roots were curated from the final 96 candidates. This is an improved prototype with remaining anatomy and stage errors, not a recognition benchmark or a canonical-perfect model.
 
-An actual 80-tile pilot on selected Charizard and Poliwrath targets supports **strength 0.95, guided weight 0.15 and geometric foreground protection 0.9** as a common compromise. Two final-adapter profiling processes support fixed UNet **batch size 4**, with VAE guidance and final decode kept per item. Per four tiles, batch-4 means were 2.192–2.194 seconds for bootstrap and 4.756–4.765 for guided, versus singleton means of 5.039–5.069 and 8.261–9.762 seconds. Batch-4 peak allocated/reserved memory was 2.890/3.969 GiB for bootstrap and 7.788/9.707 GiB for guided. These small-sample timings exclude setup, writes and full-node exports; allocator peaks are not total-device usage or full-gallery guarantees.
+The final controls use **strength 0.95, fixed UNet batch size 4 and geometric foreground protection 0.9**. Guided tiles use a Rec709-weighted decoded-channel lightness proxy at weight 0.5 over the first 15 denoising steps. Its completed 256-tile Charizard trial shows clearer wings and torso than the earlier RGB-guided setting. This improves macro structure without guaranteeing correct small-Pokémon colors or anatomy. The bootstrap method remains a weaker comparison, and the viewer defaults to guided. [Settings selection](runs/pilot-v3/final-settings-selection.json) records the accepted trial and rejected lower-strength, prompt, rearrangement, exposure and final-latent correction experiments.
+
+Two earlier final-adapter profiling processes tested RGB guidance at weight 0.15 over five steps. Per four tiles, batch-4 means were 2.192–2.194 seconds for bootstrap and 4.756–4.765 for that earlier guided setting. Those timings do not measure the refined 15-step method. Its complete one-node trial took 702.06 seconds including generation, writes and exports, excluding model loading; peak allocation/reservation was 8,362,658,304 / 10,657,726,464 bytes. VAE guidance and final decode remain per item. Allocator peaks differ from total-device usage.
 
 At inference, deterministic rules choose varied forest, shore, meadow, coast, desert or ruins scenery from each **generated** target crop. No training artwork or source photograph enters generation. Center protection is a geometric heuristic, not learned segmentation. The viewer bounds native-tile requests and decoded-image retention while panning and zooming. **Website colors remain unchanged.**
 
@@ -49,19 +51,19 @@ Guided outputs are not bitwise repeatable, even in singleton/fresh-process tests
 With the selected weights, ancestor records and bound evidence available, the frozen recipe drives reproduction and export:
 
 ```bash
-.venv/bin/python -m pokemon_mosaic.release generate --recipe recipes/gallery-v3.json
-.venv/bin/python -m pokemon_mosaic.release verify --recipe recipes/gallery-v3.json
-.venv/bin/python -m pokemon_mosaic.release stage --recipe recipes/gallery-v3.json
-.venv/bin/python -m pokemon_mosaic.release figure --recipe recipes/gallery-v3.json
+.venv/bin/python -m pokemon_mosaic.release generate --recipe recipes/gallery-v3-refined.json
+.venv/bin/python -m pokemon_mosaic.release verify --recipe recipes/gallery-v3-refined.json
+.venv/bin/python -m pokemon_mosaic.release stage --recipe recipes/gallery-v3-refined.json
+.venv/bin/python -m pokemon_mosaic.release figure --recipe recipes/gallery-v3-refined.json
 python3 -m http.server 3000 --directory web/dist
 # In another terminal, after Playwright setup described below:
 .venv/bin/python scripts/browser_check.py \
-  --expected-pairs recipes/gallery-v3.json --output runs/gallery-v3/browser
+  --expected-pairs recipes/gallery-v3-refined.json --output runs/gallery-v3-refined/browser
 # Bundle only after rendering, verification, browser QA and final reports complete:
-.venv/bin/python -m pokemon_mosaic.release bundle --recipe recipes/gallery-v3.json
+.venv/bin/python -m pokemon_mosaic.release bundle --recipe recipes/gallery-v3-refined.json
 ```
 
-Canonical release identity: `51815d994435fdff47e459133c9c38ab9556f0067eb596cb0a8db4edbc235c20`. The recipe binds 93 metadata evidence files and all selected inputs. The commands describe the reproduction path; they do not imply that the pending v3 gallery, publication or bundle already exists. Original training images, base weights, optimizer states and full gallery pixels are excluded from the research bundle.
+Canonical release identity: `ed7c96afd030958de3700aade6423866d9fed73a0f77998c0f91a249b78edccf`. The recipe binds 129 metadata evidence files and all selected inputs, including the earlier 93 bindings, historical source snapshot, actual diagnostic reviews and fresh 195-test source verification. The commands describe the reproduction path; they do not imply that the pending gallery, publication or bundle already exists. Original training images, base weights, optimizer states and full gallery pixels are excluded from the research bundle.
 
 ## Expanded versioned workflow
 

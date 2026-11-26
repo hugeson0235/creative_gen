@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md`; the original approved architecture remains authoritative.
 
-**Current state:** Training, data and viewer work are complete. The first frozen recipe is preserved, but its actual 16×16 Charizard roots failed macro readability. Task 3's production controls must be reconsidered using bounded experiments and a complete-root check. Task 5 remains pending: no complete v3 gallery, final served-browser QA, publication or research bundle is claimed.
+**Current state:** Training, data and viewer work are complete. The first frozen recipe is preserved, but its actual 16×16 Charizard roots failed macro readability. A complete-root lightness-guidance trial improved macro readability and supplied the selected controls for the separate refined recipe. Task 5 rendering is in progress: no complete v3 gallery, final served-browser QA, publication or research bundle is claimed.
 
 ## Global constraints
 
@@ -50,7 +50,7 @@ Implemented normalized native-alpha-weighted denoising MSE, validated mask hashe
 
 Training records and audits are complete. Increasing foreground weight is not isolated from the additional updates and changed seed, and the selected model is not a formal recognition result or a canonical-perfect generator.
 
-### Task 3: Tile controls and complete release ancestry — contracts complete, final controls under review
+### Task 3: Tile controls and complete release ancestry — complete
 
 Implemented optional versioned context, geometric center protection, fixed-group UNet batching, pyramid control and complete warm-start lineage packaging. Legacy behavior/hashes remain stable when new controls are absent. Context prompts and controls participate in generation, resume and verification identities; per-item VAE guidance and final decode remain serial.
 
@@ -61,7 +61,7 @@ Implemented optional versioned context, geometric center protection, fixed-group
 - [x] Record fixed-shape bootstrap repeatability, singleton-versus-batch differences, and nonbitwise guided repeats/fresh-process results. Record small Poliwrath root drift and reuse actual pilot root latents in the shared production target cache.
 - [x] Freeze `recipes/gallery-v3.json`, selected adapter/prompts/seeds/settings and 93 metadata evidence files. Canonical release identity: `51815d994435fdff47e459133c9c38ab9556f0067eb596cb0a8db4edbc235c20`.
 
-The first frozen plan contains 24 recipes, 72 nodes and 9,216 tiles, with batch 4 and pyramids disabled. Its complete bootstrap tree and guided outer root failed the large-image readability check, so it is not accepted for bulk production. Lower-strength, assignment and exposure diagnostics have not resolved this; a longer luminance-guidance window requires a complete-root test. These experiments and any later accepted recipe must use distinct paths, retaining the historical recipe and outputs.
+The first frozen plan contains 24 recipes, 72 nodes and 9,216 tiles, with batch 4 and pyramids disabled. Its complete bootstrap tree and guided outer root failed the large-image readability check, so it is not accepted for bulk production. Lower-strength, assignment, exposure, wide/illumination and final-latent correction diagnostics did not resolve this tradeoff. The subsequent complete 256-tile lightness-guided root improved the silhouette and is selected as a usable prototype, with remaining native color/anatomy errors. A complete bootstrap0.85 root improved macro blocks but worsened selected recursive-parent colors, so bootstrap remains0.95. All experiments retain distinct paths.
 
 Both methods share each cached root target. Charizard's pilot target matches its candidate exactly; Poliwrath's image/latent hashes differ slightly despite identical prompt/seed, with approximately 1.08/255 mean absolute channel difference. Other roots are cached once on first production generation. Candidate hashes remain selection evidence; actual production hashes must be checked separately.
 
@@ -72,9 +72,9 @@ Updated the viewer after opening the native Site source. It retains at most 64 d
 - [x] Pass renderer regressions and all viewer tests.
 - [x] Complete separate read-only asynchronous request/cache review.
 
-### Task 5: Actual gallery and delivery — pending
+### Task 5: Actual gallery and delivery — in progress
 
-The model, selection, native crop pilot and fresh-process profiling are complete. Final production and delivery still require:
+The model, selection, native crop pilot and fresh-process profiling are complete. The refined recipe is frozen at `ed7c96afd030958de3700aade6423866d9fed73a0f77998c0f91a249b78edccf`, with129metadata bindings. Common strength0.95/batch4/protection0.9 remain; guided uses contextv2 Rec709-channel proxy, weight0.5/first15. Default RGB/legacy identities remain unchanged. Fresh actual-source verification passed195Python tests55.200s and20viewer tests; guided is the viewer default. The first complete Charizard pair is rendering under `artifacts/gallery-v3-refined`. Final production and delivery still require:
 
 - [ ] Render all 24 recipes / 72 nodes / 9,216 tiles in retained sessions, with resume and actual timing/device-memory evidence.
 - [ ] Verify every artifact and shared target/child anchor; inspect batched native root/child tiles for all twelve lines and exercise actual selected-adapter interruption/repair behavior.

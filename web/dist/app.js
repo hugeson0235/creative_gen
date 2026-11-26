@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const ui = Object.fromEntries(['species-search', 'species-list', 'available-only', 'catalog-count', 'gallery-count', 'species-title', 'species-number', 'evolution-path', 'breadcrumbs', 'depth-label', 'node-summary', 'image-dimensions', 'viewer-state', 'state-kicker', 'state-title', 'state-description', 'retry-load', 'zoom-in', 'zoom-out', 'fit-view', 'zoom-level', 'parent-node', 'tile-select', 'enter-tile', 'tile-heading', 'tile-description', 'detail-status', 'artifact-status'].map(id => [id, $(id)]));
 const catalogURL = new URL('data/catalog.json', document.baseURI);
 const selection = new LatestRequest();
-let catalog = null, species = null, method = 'bootstrap', manifest = null, manifestURL = null, node = null, selectedTile = null, activeController = null, retryAction = null;
+let catalog = null, species = null, method = 'guided', manifest = null, manifestURL = null, node = null, selectedTile = null, activeController = null, retryAction = null;
 const titleCase = name => String(name || '').replace(/(^|[-\s])\w/g, c => c.toUpperCase()).replaceAll('-', ' ');
 const displayName = name => catalog?.species.find(entry => entry.name === name)?.display_name || titleCase(name);
 const galleries = name => catalog?.gallery?.filter(entry => entry.species === name) || [];

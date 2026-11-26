@@ -67,10 +67,29 @@ def gaussian_pyramid_loss(image, target):
     return torch.stack(losses).mean()
 
 
-def protected_guidance_loss(image, target, protection=0):
-    """Attenuate central-subject gradients; original VAE only, no segmentation model."""
-    if protection == 0:
+def _validate_guidance_objective(objective):
+    if not isinstance(objective,str) or objective not in ('rgb','rec709-luma'):
+        raise ValueError('guidance_objective must be rgb or rec709-luma')
+
+
+def _objective_loss(image, target, guidance_objective):
+    if guidance_objective == 'rgb':
         return gaussian_pyramid_loss(image, target)
+    if image.shape != target.shape or image.ndim != 4 or image.shape[1] != 3:
+        raise ValueError('Rec709 projection requires aligned three-channel NCHW tensors')
+    # Decoded [-1,1] channel proxy, matching the audited experiment exactly;
+    # no inverse gamma, clamp, normalization, or additional loss factor.
+    weights = image.new_tensor((.2126,.7152,.0722)).view(1,3,1,1)
+    actual = (image * weights).sum(dim=1,keepdim=True).expand(-1,3,-1,-1)
+    desired = (target * weights).sum(dim=1,keepdim=True).expand(-1,3,-1,-1)
+    return gaussian_pyramid_loss(actual, desired)
+
+
+def protected_guidance_loss(image, target, protection=0, *, guidance_objective='rgb'):
+    """Attenuate central-subject gradients; original VAE only, no segmentation model."""
+    _validate_guidance_objective(guidance_objective)
+    if protection == 0:
+        return _objective_loss(image, target, guidance_objective)
     if type(protection) not in (int,float) or not 0 <= protection <= 1:
         raise ValueError('Invalid foreground protection')
     y = torch.linspace(-1,1,image.shape[-2],device=image.device)
@@ -78,7 +97,7 @@ def protected_guidance_loss(image, target, protection=0):
     center = torch.exp(-((y[:,None]/.65)**4 + (x[None,:]/.60)**4))
     weight = 1 - protection * center[None,None]
     attenuated = image * weight + image.detach() * (1-weight)
-    return gaussian_pyramid_loss(attenuated, target)
+    return _objective_loss(attenuated, target, guidance_objective)
 
 
 class DiffusionBackend:
@@ -144,7 +163,9 @@ class DiffusionBackend:
         pairs = [self._condition(prompt) for prompt in prompts]
         return torch.cat([pair[:1] for pair in pairs] + [pair[1:] for pair in pairs])
 
-    def _guide(self, latent, prediction, timestep, target, config, foreground_protection=0):
+    def _guide(self, latent, prediction, timestep, target, config, foreground_protection=0,
+               guidance_objective='rgb'):
+        _validate_guidance_objective(guidance_objective)
         # Stop-gradient score approximation bounds memory: gradients traverse x0
         # conversion and the original VAE, not the frozen UNet's activation graph.
         with torch.enable_grad():
@@ -153,7 +174,8 @@ class DiffusionBackend:
             clean = predicted_clean(variable, prediction.detach().float(), alpha,
                                     self.pipe.scheduler.config.prediction_type)
             image = self.pipe.vae.decode(clean/self.scale, return_dict=False)[0]
-            loss = protected_guidance_loss(image, target, foreground_protection)
+            loss = protected_guidance_loss(image, target, foreground_protection,
+                                           guidance_objective=guidance_objective)
             gradient, = torch.autograd.grad(loss, variable)
             if not torch.isfinite(loss) or not torch.isfinite(gradient).all():
                 raise FloatingPointError('Nonfinite image guidance loss/gradient')
@@ -165,14 +187,17 @@ class DiffusionBackend:
             guided = variable.detach() - update.detach()
         return guided.to(self.dtype)
 
-    def _denoise(self, latent, timesteps, prompt, config, target=None, foreground_protection=0):
+    def _denoise(self, latent, timesteps, prompt, config, target=None, foreground_protection=0,
+                 guidance_objective='rgb'):
+        _validate_guidance_objective(guidance_objective)
         condition = self._condition(prompt)
         self.timesteps = [int(t) for t in timesteps]
         for index, timestep in enumerate(timesteps):
             prediction = self._predict(latent, timestep, condition, config.guidance)
             if (target is not None and config.method == 'guided' and
                     config.guidance_weight > 0 and index < config.guidance_steps):
-                latent = self._guide(latent, prediction, timestep, target, config, foreground_protection)
+                latent = self._guide(latent, prediction, timestep, target, config,
+                                     foreground_protection, guidance_objective)
                 prediction = self._predict(latent, timestep, condition, config.guidance)
             with torch.no_grad():
                 latent = self.pipe.scheduler.step(prediction, timestep, latent, eta=0,
@@ -188,7 +213,9 @@ class DiffusionBackend:
         latent *= self.pipe.scheduler.init_noise_sigma
         return self._denoise(latent, self.pipe.scheduler.timesteps, prompt, self.config)
 
-    def sample_tile(self, anchor, prompt, seed, config, *, target_image=None, foreground_protection=0):
+    def sample_tile(self, anchor, prompt, seed, config, *, target_image=None, foreground_protection=0,
+                     guidance_objective='rgb'):
+        _validate_guidance_objective(guidance_objective)
         if config.method == 'guided' and target_image is None:
             raise ValueError('Guided sampling requires target_image from the actual generated node pixels')
         if target_image is not None and target_image.size != (config.tile_size, config.tile_size):
@@ -201,7 +228,8 @@ class DiffusionBackend:
         target = None
         if config.method == 'guided' and config.guidance_weight > 0:
             target = guidance_target_tensor(target_image, self.device)
-        return self._denoise(latent, times, prompt, config, target, foreground_protection)
+        return self._denoise(latent, times, prompt, config, target, foreground_protection,
+                             guidance_objective)
 
     def sample_tiles(self, anchors, prompts, seeds, config, *, target_images=None, controls=None):
         """Batch only UNet/DDIM; preserve singleton noise and VAE guide math."""
@@ -213,6 +241,15 @@ class DiffusionBackend:
             raise ValueError('Every batched tile needs a nonempty prompt')
         if any(type(seed) is not int or not 0 <= seed < 2**63 for seed in seeds):
             raise ValueError('Every batched tile needs a valid independent seed')
+        controls = [{} for _ in anchors] if controls is None else controls
+        if len(controls) != count or any(not isinstance(control,dict) or
+            set(control)-{'foreground_protection','guidance_objective'} for control in controls):
+            raise ValueError('Batched controls must align and contain supported guidance controls')
+        for control in controls:
+            _validate_guidance_objective(control.get('guidance_objective','rgb'))
+            value = control.get('foreground_protection',0)
+            if type(value) not in (int,float) or not math.isfinite(value) or not 0 <= value <= 1:
+                raise ValueError('Invalid batched foreground_protection')
         if any(not isinstance(anchor,torch.Tensor) or anchor.ndim != 4 or anchor.shape[0] != 1
                or anchor.shape != anchors[0].shape or not torch.isfinite(anchor).all() for anchor in anchors):
             raise ValueError('Batched tile anchors must be finite aligned singleton NCHW tensors')
@@ -221,14 +258,6 @@ class DiffusionBackend:
             raise ValueError('target_images must align with the native tile dimensions')
         if config.method == 'guided' and target_images is None:
             raise ValueError('Guided batched sampling requires actual target_images')
-        controls = [{} for _ in anchors] if controls is None else controls
-        if len(controls) != count or any(not isinstance(control,dict) or set(control)-{'foreground_protection'}
-            for control in controls):
-            raise ValueError('Batched controls must align and contain supported guidance controls')
-        for control in controls:
-            value = control.get('foreground_protection',0)
-            if type(value) not in (int,float) or not math.isfinite(value) or not 0 <= value <= 1:
-                raise ValueError('Invalid batched foreground_protection')
         if count == 1:
             kwargs = dict(controls[0])
             if target_images is not None:
@@ -249,7 +278,8 @@ class DiffusionBackend:
             if targets is not None and index < config.guidance_steps:
                 # Each loss and RMS sees precisely one sample, as in _denoise.
                 latent = torch.cat([self._guide(latent[i:i+1],prediction[i:i+1],timestep,
-                    targets[i],config,controls[i].get('foreground_protection',0)) for i in range(count)])
+                    targets[i],config,controls[i].get('foreground_protection',0),
+                    controls[i].get('guidance_objective','rgb')) for i in range(count)])
                 prediction = self._predict(latent,timestep,condition,config.guidance)
             with torch.no_grad():
                 latent = self.pipe.scheduler.step(prediction,timestep,latent,eta=0,return_dict=False)[0]

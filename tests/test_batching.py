@@ -317,6 +317,58 @@ class BatchingTests(unittest.TestCase):
                 backend.sample_tiles(anchors, prompts, seeds, self.config,
                                      target_images=images, controls=controls)
 
+    def test_mixed_objectives_match_actual_singletons_and_change_luma_item(self):
+        config = replace(self.config, method='guided', guidance_steps=2)
+        anchors = [torch.full((1, 4, 8, 8), .1), torch.full((1, 4, 8, 8), 1.7)]
+        prompts, seeds = ['red lizard', 'purple ghost'], [71, 999]
+        images = [Image.new('RGB', (64, 64), 'white'), Image.new('RGB', (64, 64), 'black')]
+        controls = [{'foreground_protection': .9, 'guidance_objective': 'rgb'},
+                    {'foreground_protection': .2, 'guidance_objective': 'rec709-luma'}]
+        batch = cpu_backend(config)
+        actual = batch.sample_tiles(anchors, prompts, seeds, config, target_images=images, controls=controls)
+        for i in range(2):
+            single = cpu_backend(config).sample_tile(anchors[i], prompts[i], seeds[i], config,
+                target_image=images[i], **controls[i])
+            self.assertTrue(torch.equal(actual[i], single))
+        rgb = cpu_backend(config).sample_tile(anchors[1], prompts[1], seeds[1], config,
+            target_image=images[1], foreground_protection=.2)
+        self.assertFalse(torch.equal(actual[1], rgb), 'Luma must alter the actual latent, not only metadata')
+        self.assertEqual(len(batch.guidance_losses), 4)
+
+    def test_singleton_batch_forwards_luma_and_default_rgb_is_bitwise_unchanged(self):
+        config = replace(self.config, method='guided', guidance_steps=2)
+        anchor = torch.full((1, 4, 8, 8), .1)
+        target = Image.new('RGB', (64, 64), 'white')
+        plain = cpu_backend(config).sample_tile(anchor, 'red lizard', 71, config, target_image=target)
+        explicit = cpu_backend(config).sample_tile(anchor, 'red lizard', 71, config,
+            target_image=target, guidance_objective='rgb')
+        self.assertTrue(torch.equal(plain, explicit))
+        single = cpu_backend(config).sample_tile(anchor, 'red lizard', 71, config,
+            target_image=target, guidance_objective='rec709-luma')
+        grouped = cpu_backend(config).sample_tiles([anchor], ['red lizard'], [71], config,
+            target_images=[target], controls=[{'guidance_objective': 'rec709-luma'}])[0]
+        self.assertTrue(torch.equal(single, grouped))
+        self.assertFalse(torch.equal(grouped, plain))
+
+    def test_unknown_objective_rejects_before_any_scheduler_or_device_state(self):
+        backend = object.__new__(DiffusionBackend)
+        anchor = torch.zeros(1, 4, 8, 8)
+        for objective in ['unknown', None, True, 1, [], {}]:
+            with self.subTest(objective=objective):
+                with self.assertRaises(ValueError):
+                    backend.sample_tile(anchor, 'red lizard', 71, self.config,
+                                        guidance_objective=objective)
+                for count in [1, 2]:
+                    with self.assertRaises(ValueError):
+                        backend.sample_tiles([anchor] * count, ['red lizard'] * count, [71] * count,
+                            self.config, controls=[{'guidance_objective': objective}] * count)
+                with self.assertRaises(ValueError):
+                    backend._denoise(anchor, [], 'red lizard', self.config,
+                                     guidance_objective=objective)
+                with self.assertRaises(ValueError):
+                    backend._guide(anchor, anchor, 1, anchor, self.config,
+                                   guidance_objective=objective)
+
     def test_profiler_compares_actual_latents_and_validates_bounded_matched_groups(self):
         self.assertIsNotNone(importlib.util.find_spec('scripts.profile_batching'), 'Missing profile utility')
         from scripts.profile_batching import latent_difference, validate_profile_options

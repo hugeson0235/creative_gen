@@ -18,6 +18,83 @@ from tests.test_generation import CATALOG, FakeBackend
 
 
 class ContextualTests(unittest.TestCase):
+    def test_v2_objective_preserves_material_prompts_and_v1_controls(self):
+        path = ['charizard', 'charmeleon', 'charmander']
+        legacy = contextual_plan(path)
+        crop = Image.new('RGB', (64, 64), '#b24e34')
+        first = resolve_tile_context(legacy, 'charmeleon', 123, 'root', 0, 0, crop)
+        self.assertEqual(json.dumps(first['controls']).encode(), b'{"foreground_protection": 0.9}')
+        self.assertEqual(legacy['tile_context']['version'], 1)
+        self.assertNotIn('guidance_objective', legacy['tile_context'])
+        for objective in ['rgb', 'rec709-luma']:
+            plan = contextual_plan(path, guidance_objective=objective)
+            self.assertEqual(validate_prompt_plan(plan, path), plan)
+            self.assertEqual(plan['tile_context']['version'], 2)
+            self.assertEqual(plan['tile_context']['rule'], 'generated-crop-rgb-v1')
+            result = resolve_tile_context(plan, 'charmeleon', 123, 'root', 0, 0, crop)
+            self.assertEqual(result['prompt'], first['prompt'])
+            self.assertEqual(result['controls'], {'foreground_protection': .9, 'guidance_objective': objective})
+
+    def test_context_objective_enum_and_versioned_fields_are_strict(self):
+        path = ['charizard', 'charmeleon', 'charmander']
+        legacy = contextual_plan(path)
+        invalid = []
+        for objective in ['unknown', None, True, 1, [], {}]:
+            plan = copy.deepcopy(legacy)
+            plan['tile_context'].update(version=2, guidance_objective=objective)
+            invalid.append(plan)
+        missing = copy.deepcopy(legacy)
+        missing['tile_context']['version'] = 2
+        invalid.append(missing)
+        extra = copy.deepcopy(legacy)
+        extra['tile_context']['guidance_objective'] = 'rgb'
+        invalid.append(extra)
+        for plan in invalid:
+            with self.subTest(context=plan['tile_context']), self.assertRaises(ValueError):
+                validate_prompt_plan(plan, path)
+
+    def test_luma_control_roundtrips_generation_resume_and_verifier(self):
+        class ObjectiveBackend(FakeBackend):
+            def __init__(self):
+                super().__init__()
+                self.objectives = []
+            def sample_tile(self, anchor, prompt, seed, config, *, guidance_objective,
+                            foreground_protection, target_image=None):
+                self.objectives.append((guidance_objective, foreground_protection))
+                return super().sample_tile(anchor, prompt, seed, config, target_image=target_image)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            adapter = root / 'adapter.safetensors'
+            adapter.write_bytes(b'own test weights')
+            path = ['charizard', 'charmeleon', 'charmander']
+            plan = contextual_plan(path, guidance_objective='rec709-luma')
+            for method in ['bootstrap', 'guided']:
+                config = MosaicConfig(method=method, grid=2, child_grid=1, tile_size=64,
+                                      steps=4, max_nodes=2, expansion_fraction=.25)
+                output = root / 'charizard' / method
+                backend = ObjectiveBackend()
+                manifest = generate_mosaic(config, 'charizard', CATALOG, adapter, output,
+                    backend=backend, pyramids=False, prompt_plan=plan)
+                self.assertEqual(backend.objectives, [('rec709-luma', .9)] * 5)
+                verify_run(output, 'charizard', method, CATALOG, adapter, config,
+                           pyramids=False, prompt_plan=plan)
+                resumed = ObjectiveBackend()
+                generate_mosaic(config, 'charizard', CATALOG, adapter, output,
+                                backend=resumed, pyramids=False, prompt_plan=plan)
+                self.assertEqual(resumed.objectives, [])
+                tile = manifest['nodes']['root']['tiles'][0]
+                sidecar = output / Path(tile['image']).with_suffix('.json')
+                stored = json.loads(sidecar.read_text())
+                stored['identity']['controls']['guidance_objective'] = 'rgb'
+                sidecar.write_text(json.dumps(stored))
+                generate_mosaic(config, 'charizard', CATALOG, adapter, output,
+                                backend=resumed, pyramids=False, prompt_plan=plan)
+                self.assertEqual(resumed.objectives, [('rec709-luma', .9)])
+                changed = contextual_plan(path, guidance_objective='rgb')
+                with self.assertRaisesRegex(ValueError, 'different configuration'):
+                    generate_mosaic(config, 'charizard', CATALOG, adapter, output,
+                                    backend=resumed, pyramids=False, prompt_plan=changed)
+
     def test_twelve_complete_lines_and_literal_prompts(self):
         self.assertEqual(len(FAMILIES_V3), 12)
         self.assertEqual(len(FEATURES_V3), 36)

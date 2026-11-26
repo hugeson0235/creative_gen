@@ -1,6 +1,7 @@
 import unittest
 import torch
-from pokemon_mosaic.diffusion import predicted_clean, retained_timesteps, gaussian_pyramid_loss
+from pokemon_mosaic.diffusion import (predicted_clean, retained_timesteps,
+                                     gaussian_pyramid_loss, protected_guidance_loss)
 
 
 class DiffusionMathTests(unittest.TestCase):
@@ -70,3 +71,70 @@ class PixelGuidanceTargetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'target_image'):
             backend.sample_tile(torch.zeros(1, 4, 8, 8), 'charmeleon', 2,
                                 MosaicConfig(method='guided'))
+
+
+class GuidanceObjectiveTests(unittest.TestCase):
+    def test_grayscale_luma_value_equals_original_rgb_and_default_is_exact(self):
+        generator = torch.Generator().manual_seed(31)
+        gray = torch.rand((1, 1, 32, 32), generator=generator) * 2 - 1
+        target = torch.rand(gray.shape, generator=generator) * 2 - 1
+        image, desired = gray.expand(-1, 3, -1, -1), target.expand(-1, 3, -1, -1)
+        for protection in [0, .9]:
+            default = protected_guidance_loss(image, desired, protection)
+            explicit = protected_guidance_loss(image, desired, protection, guidance_objective='rgb')
+            luma = protected_guidance_loss(image, desired, protection, guidance_objective='rec709-luma')
+            self.assertTrue(torch.equal(default, explicit))
+            self.assertAlmostEqual(float(default), float(luma), places=7)
+
+    def test_isoluma_chroma_has_zero_luma_value_and_gradient(self):
+        image = torch.zeros(1, 3, 32, 32)
+        image[:, 0], image[:, 1] = .7152, -.2126
+        image.requires_grad_(True)
+        target = torch.zeros_like(image)
+        self.assertGreater(float(gaussian_pyramid_loss(image, target)), .01)
+        loss = protected_guidance_loss(image, target, guidance_objective='rec709-luma')
+        gradient, = torch.autograd.grad(loss, image)
+        self.assertEqual(float(loss), 0.)
+        self.assertEqual(float(gradient.abs().max()), 0.)
+
+    def test_luma_channel_gradient_matches_single_channel_reference(self):
+        generator = torch.Generator().manual_seed(81)
+        image = (torch.rand((1, 3, 32, 32), generator=generator) * 2 - 1).requires_grad_(True)
+        target = torch.rand(image.shape, generator=generator) * 2 - 1
+        # Independent single-channel formulation; no expansion or objective helper.
+        projected = .2126 * image[:, :1] + .7152 * image[:, 1:2] + .0722 * image[:, 2:3]
+        desired = .2126 * target[:, :1] + .7152 * target[:, 1:2] + .0722 * target[:, 2:3]
+        expected = gaussian_pyramid_loss(projected, desired)
+        reference, = torch.autograd.grad(expected, image)
+        actual = protected_guidance_loss(image, target, guidance_objective='rec709-luma')
+        gradient, = torch.autograd.grad(actual, image)
+        self.assertAlmostEqual(float(actual), float(expected), places=7)
+        self.assertTrue(torch.allclose(gradient, reference, atol=1e-8, rtol=2e-5))
+        self.assertGreater(float(gradient.abs().sum()), 0.)
+        self.assertTrue(torch.isfinite(gradient).all())
+
+    def test_luma_protection_only_attenuates_existing_geometric_gradient(self):
+        image = torch.full((1, 3, 32, 32), .2, requires_grad=True)
+        target = torch.ones_like(image)
+        plain = protected_guidance_loss(image, target, guidance_objective='rec709-luma')
+        plain_grad, = torch.autograd.grad(plain, image)
+        protected = protected_guidance_loss(image, target, .9, guidance_objective='rec709-luma')
+        gradient, = torch.autograd.grad(protected, image)
+        y, x = torch.linspace(-1, 1, 32), torch.linspace(-1, 1, 32)
+        weight = 1 - .9 * torch.exp(-((y[:, None] / .65) ** 4 + (x[None, :] / .60) ** 4))
+        self.assertAlmostEqual(float(plain), float(protected), places=7)
+        self.assertTrue(torch.allclose(gradient, plain_grad * weight[None, None], atol=1e-8, rtol=2e-5))
+        self.assertLess(float(weight[14:18, 14:18].mean()), .2)
+        self.assertGreater(float(weight[:3, :3].mean()), .8)
+
+    def test_luma_rejects_misaligned_non_rgb_inputs_and_unknown_objectives(self):
+        for shape, target_shape in [((1, 1, 32, 32), (1, 1, 32, 32)),
+                                    ((1, 3, 32, 32), (1, 3, 16, 16)),
+                                    ((3, 32, 32), (3, 32, 32))]:
+            with self.subTest(shape=shape), self.assertRaises(ValueError):
+                protected_guidance_loss(torch.zeros(shape), torch.zeros(target_shape),
+                                        guidance_objective='rec709-luma')
+        for objective in ['unknown', None, True, 1, [], {}]:
+            with self.subTest(objective=objective), self.assertRaises(ValueError):
+                protected_guidance_loss(torch.zeros(1, 3, 32, 32), torch.zeros(1, 3, 32, 32),
+                                        guidance_objective=objective)

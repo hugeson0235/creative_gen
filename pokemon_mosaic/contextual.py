@@ -54,7 +54,7 @@ def subject_prompt(species, scene):
             f'in {SCENES[scene]}, natural colors, detailed illustration')
 
 
-def contextual_plan(path, *, foreground_protection=.9):
+def contextual_plan(path, *, foreground_protection=.9, guidance_objective=None):
     if not path or any(name not in FEATURES_V3 for name in path):
         raise ValueError('Unknown contextual evolution path')
     root = next(root for root, members in FAMILIES_V3.items() if path[0] in members)
@@ -64,6 +64,8 @@ def contextual_plan(path, *, foreground_protection=.9):
         'tile_context':{'version':1,'rule':'generated-crop-rgb-v1',
                         'scenes':deepcopy(SCENES),'features':{n:FEATURES_V3[n] for n in path},
                         'foreground_protection':foreground_protection}}
+    if guidance_objective is not None:
+        plan['tile_context'].update(version=2, guidance_objective=guidance_objective)
     validate_context(plan, path)
     return plan
 
@@ -72,13 +74,21 @@ def validate_context(plan, path):
     if 'tile_context' not in plan:
         return
     context = plan['tile_context']
+    version = context.get('version') if isinstance(context,dict) else None
+    fields = {'version','rule','scenes','features','foreground_protection'}
+    if version == 2:
+        fields.add('guidance_objective')
     if (not set(path) <= FEATURES_V3.keys()
         or plan.get('profile') != 'pokemon-contextual-v3' or not isinstance(context,dict)
-        or set(context) != {'version','rule','scenes','features','foreground_protection'}
-        or context.get('version') != 1 or context.get('rule') != 'generated-crop-rgb-v1'
+        or set(context) != fields
+        or type(version) is not int or version not in (1,2)
+        or context.get('rule') != 'generated-crop-rgb-v1'
         or context.get('scenes') != SCENES
         or context.get('features') != {name:FEATURES_V3.get(name) for name in path}):
         raise ValueError('Invalid versioned contextual prompt rules')
+    if version == 2 and (not isinstance(context['guidance_objective'],str)
+                         or context['guidance_objective'] not in ('rgb','rec709-luma')):
+        raise ValueError('Invalid contextual guidance_objective')
     weight = context.get('foreground_protection')
     if type(weight) not in (int,float) or not math.isfinite(weight) or not 0 <= weight <= 1:
         raise ValueError('foreground_protection must be finite in [0,1]')
@@ -103,5 +113,7 @@ def resolve_tile_context(plan, species, seed, node_id, row, col, crop):
     else:
         candidates = ['meadow','coast']
     scene = candidates[stable_seed(seed,node_id,'scene',row,col) % len(candidates)]
-    return {'prompt':subject_prompt(species,scene),
-            'controls':{'foreground_protection':plan['tile_context']['foreground_protection']}}
+    controls = {'foreground_protection':plan['tile_context']['foreground_protection']}
+    if plan['tile_context']['version'] == 2:
+        controls['guidance_objective'] = plan['tile_context']['guidance_objective']
+    return {'prompt':subject_prompt(species,scene),'controls':controls}
