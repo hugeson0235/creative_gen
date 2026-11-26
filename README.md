@@ -9,6 +9,28 @@ Two generation methods share one self-trained LoRA and the same generated global
 
 The browser reads exported images. It does not run diffusion or call a commercial model API.
 
+## Nested16 update
+
+The current update makes **both root and child mosaics 16×16**, with native 512-pixel tiles and 8192×8192 logical images. The twelve evolution lines and both methods remain. The new matrix contains 24 runs, 72 nodes and 18,432 tiles: 6,144 verified root tiles reused byte-for-byte from the earlier release and 12,288 newly sampled child tiles. It uses the same adapter trained for 18,300 updates and sampling controls; this update adds no training.
+
+Double-click an expandable tile to enter its child, a leaf tile to fit that tile, or the background to fit the whole mosaic. These controls are already live in [Evolution Atlas](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site); the new nested16 gallery is still generating. [Nested16 results](docs/RESULTS-v4.md) records the current delivery status and known visual limits.
+
+The [new recipe](recipes/gallery-v4-nested16.json) is frozen at canonical SHA256 `5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd` and binds 141 evidence files. Source QA passed 231 Python tests and 30 viewer tests. All 24 root imports completed and an independent checkpoint checked all 12,288 root PNG/PT files. Completed runs retain counts of 256 resumed root tiles and 512 generated child tiles. Full-gallery generation, final browser checks, publication and a new research ZIP remain in progress.
+
+With the selected weights, external base model and bound evidence available, these commands generate and verify the new scientific artifacts. Verified root import is an optional optimization that additionally requires the actual complete donor pixels and latents; fresh generation does not require those omitted donor pixels. Guided generation is not guaranteed bitwise repeatable.
+
+```bash
+.venv/bin/python -m pokemon_mosaic.release generate --recipe recipes/gallery-v4-nested16.json
+.venv/bin/python -m pokemon_mosaic.release verify --recipe recipes/gallery-v4-nested16.json
+.venv/bin/python -m pokemon_mosaic.release figure --recipe recipes/gallery-v4-nested16.json
+.venv/bin/python -m pokemon_mosaic.web_export \
+  --recipe recipes/gallery-v4-nested16.json \
+  --output artifacts/nested16-display-candidate \
+  --report runs/gallery-v4-nested16/new-display-export.json
+```
+
+Choose unused candidate/report paths. The nested16 display exporter creates AVIF copies directly from verified native artifacts, with a measured payload guard; `release stage` is the older export path and does not reproduce this update's display encoding. Originals remain PNG/PT. Actual final archive size and display quality must pass before publication. The older v3 workflow below remains as its historical recipe and evidence.
+
 ## Contextual 16×16 workflow
 
 The selected v3 adapter completed **18,300 cumulative updates: 12,000 more than v2**. The first 6,000-update continuation used foreground/background loss weights 2:1 and seed 2028; the second used 12:1 and seed 2029 on the same data. Both completed with finite losses/gradients and zero skipped optimizer updates. Recorded training times were 2,312.47 and 2,169.31 seconds, including caching and checkpoint writes; the first also includes diagnostic pause/probe effects. [V3 results](docs/RESULTS-v3.md) records the audits, model selection, measured performance and limitations.
