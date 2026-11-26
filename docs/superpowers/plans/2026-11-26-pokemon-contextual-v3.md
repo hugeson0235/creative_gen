@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-11-26-pokemon-contextual-v3-design.md`; the original approved architecture remains authoritative.
 
-**Current state:** Training, data and viewer work are complete. The first frozen recipe is preserved, but its actual 16×16 Charizard roots failed macro readability. A complete-root lightness-guidance trial improved macro readability and supplied the selected controls for the separate refined recipe. Task 5 rendering is in progress: no complete v3 gallery, final served-browser QA, publication or research bundle is claimed.
+**Current state:** Training, data, viewer, all 24 refined renders, full artifact verification and final AVIF served-browser QA are complete. The same owner-private Site successfully deployed saved version 4 from source `9d81d8a0072117e49632b91c21497d5dbc3d60a3`. The final research ZIP passed independent CRC, every payload hash and extracted source/input/lineage/tree preflight. The first frozen recipe is preserved, but its actual 16×16 Charizard roots failed macro readability. A complete-root lightness-guidance trial improved macro readability and supplied the selected controls for the separate refined recipe. Remaining visual failures are documented in the results.
 
 ## Global constraints
 
@@ -72,15 +72,15 @@ Updated the viewer after opening the native Site source. It retains at most 64 d
 - [x] Pass renderer regressions and all viewer tests.
 - [x] Complete separate read-only asynchronous request/cache review.
 
-### Task 5: Actual gallery and delivery — in progress
+### Task 5: Actual gallery and delivery — complete
 
-The model, selection, native crop pilot and fresh-process profiling are complete. The refined recipe is frozen at `ed7c96afd030958de3700aade6423866d9fed73a0f77998c0f91a249b78edccf`, with 129 metadata bindings. Common strength 0.95, batch 4 and protection 0.9 remain; guided uses context version 2, a Rec709-channel proxy, weight 0.5 and the first 15 steps. Default RGB/legacy identities remain unchanged. Fresh actual-source verification passed 195 Python tests in 55.200 seconds and 20 viewer tests; guided is the viewer default. The first Charizard pair completed under `artifacts/gallery-v3-refined` and received actual node/native review. Partial repair passed: one replacement,383 resumed tiles, original four-item batch sampled,1,149 other tile files and all logical anchors unchanged. The remaining eleven lines are rendering serially. Final production and delivery still require:
+The model, selection, native crop pilot and fresh-process profiling are complete. The refined recipe is frozen at `ed7c96afd030958de3700aade6423866d9fed73a0f77998c0f91a249b78edccf`, with 129 metadata bindings. Common strength 0.95, batch 4 and protection 0.9 remain; guided uses context version 2, a Rec709-channel proxy, weight 0.5 and the first 15 steps. Default RGB/legacy identities remain unchanged. Fresh actual-source verification passed 195 Python tests in 55.200 seconds and 20 viewer tests; guided is the viewer default. The first Charizard pair completed under `artifacts/gallery-v3-refined` and received actual node/native review. Partial repair passed: one replacement,383 resumed tiles, original four-item batch sampled,1,149 other tile files and all logical anchors unchanged. All twelve lines completed serially. Full verification passed every node and tile; visual review covered all 72 node pairs and 192 native samples, retaining significant stage/anatomy/background failures. The 24-pair browser report passed with no page errors or skipped checks. The delivery checklist below records completed work and the remaining publication/archive steps:
 
-- [ ] Render all 24 recipes / 72 nodes / 9,216 tiles in retained sessions, with resume and actual timing/device-memory evidence.
-- [ ] Verify every artifact and shared target/child anchor; inspect batched native root/child tiles for all twelve lines and exercise actual selected-adapter interruption/repair behavior.
-- [ ] Stage generated assets, create the matched comparison figure, run complete 24-pair browser QA and a fresh whole-change review.
-- [ ] Publish the verified tree to the same private Site using staged source transfers below 64 MiB per push.
-- [ ] Finalize gallery measurements in `docs/RESULTS-v3.md`, validate ZIP CRC/payload hashes and extracted reproduction preflight, commit source/docs and stop owned preview/GPU processes.
+- [x] Render all 24 recipes / 72 nodes / 9,216 tiles in retained sessions, with resume and actual timing/device-memory evidence.
+- [x] Verify every artifact and shared target/child anchor; inspect batched native root/child tiles for all twelve lines and exercise actual selected-adapter interruption/repair behavior.
+- [x] Stage generated assets, create the matched comparison figure, run complete 24-pair browser QA and a fresh whole-change review.
+- [x] Publish the verified tree to the same private Site using staged source transfers below 64 MiB per push. Final AVIF source used seven prefixes of at most 40 MiB; the exact 241,887,678-byte gzip archive deployed as version 4 with owner-only access unchanged.
+- [x] Finalize gallery measurements in `docs/RESULTS-v3.md`, validate ZIP CRC/payload hashes and extracted reproduction preflight, commit source/docs and stop owned preview/GPU processes. The final 49,896,850-byte research ZIP has SHA256 `dbd4b5b3009e44ae96203b42100fd86cde9db6fe9ad0ad73488869adbd6e4cb1`; independent audit passed all 291 members/290 payload hashes, all 129 frozen bindings, five finite adapters/logs totaling 18,300 actual updates, and all 24 run identities/72 planned nodes/9,216 tiles. The audit remains external to avoid circular hashes. The owned HTTP server exited cleanly; the GPU observer had already stopped with an empty compute-app query.
 
 ## Progress and evidence
 
