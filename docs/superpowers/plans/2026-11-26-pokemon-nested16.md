@@ -49,7 +49,7 @@
 ### Task3: Freeze/import/generate the new gallery
 
 - [x] Bind actual donor inventory, selected weights/data/ancestry, controls and source QA in a new recipe; validate predicted24runs/72nodes/18432tiles. Frozen canonical release5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd,141metadata bindings; source QA231Python/30viewer on65source files.
-- [ ] Verify/import all6144roottiles and target cache, recording actual hashes/provenance; do not alter donors.
+- [x] Verify/import all6144roottiles and target cache, recording actual hashes/provenance; donors untouched. All24 imports completed; independent checkpoint compared all12288 PNG/PT files with donor bytes and receipts. Final collector repeats after production.
 - [ ] Generate first pair in retained sessions, verify root/parent preservation and inspect new16×16 children before serial bulk generation.
 - [ ] Complete remaining runs with progress/device/timing records and distinguish256resumed/512fresh per run.
 - [ ] Fully verify all artifacts and collect representative child/native quality reviews, preserving observed model errors.
@@ -66,6 +66,6 @@
 
 - Work continues on the existing `feat/pokemon-photomosaic` branch with its large existing artifact/model tree; no workspace move or new checkout is required.
 - Current Site audience is public, confirmed09:36UTC on2026-11-26; preserve policyrevision2.
-- The user explicitly requested these two behavior changes; implementation details use the existing approved architecture. Optional leaf double-click clarification remains open; the stated tile-fit default applies if unanswered.
+- The user explicitly requested these two behavior changes; implementation details use the existing approved architecture. The user confirmed: leaf double-click fits that tile, background double-click fits the whole mosaic; expandable tiles enter their child.
 - No implementation or generation completed when this plan was written.
 - Update: all three code components are reviewed and tested; newexporter/packaging source committed5758952. ActualCharizard imports completed256roots per method; first-pair GPUwrapper began10:06UTC, remaining22CPUimports run independently. This is ongoing production, not full-gallery completion.

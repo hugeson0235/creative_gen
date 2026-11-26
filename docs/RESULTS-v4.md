@@ -14,9 +14,9 @@ The planned matrix retains twelve evolution lines and both methods:24 runs,72 no
 
 Changing child geometry changes the release/run identity. The new explicit import API verifies complete donor runs, proves equivalent root sampling inputs, reconstructs recipient identities from actual anchors/crops/prompts/seeds and copies root tile PNG/PT bytes unchanged. It copies no old8×8 child outputs. The destination manifest remains incomplete with empty generation metrics until ordinary generation runs.
 
-The actual donor inventory binds all6,144 reusable root tiles,18,528 root files and6,022,130,604 bytes. All six inference source file hashes match the donor QA snapshot. The planned new sampling count is12,288 child tiles; reused and newly sampled outputs will be reported separately. Normal generation can rewrite a node's torch archive serialization while preserving its logical anchor hash; tile PNG/PT preservation is checked independently.
+The actual donor inventory binds all6,144 reusable root tiles,18,528 root files and6,022,130,604 bytes. All six inference source file hashes match the donor QA snapshot. All24 imports completed, and an independent checkpoint verified all12,288 root PNG/PT files for6,144 tiles against their frozen donor bytes. The new sampling count is12,288 child tiles; reused and newly sampled outputs are reported separately. Final preservation checks will repeat after generation. Normal generation can rewrite a node's torch archive serialization while preserving its logical anchor hash; tile PNG/PT preservation is checked independently.
 
-Focused synthetic tests exercise both methods, normal resume into16×16 children, exact root bytes and shared targets, changed-input/corruption rejection, no-clobber publication and shared-cache failure safety. A pre-final-guard whole Python run passed207 tests; final consolidated source verification is still pending.
+Focused synthetic tests exercise both methods, normal resume into16×16 children, exact root bytes and shared targets, changed-input/corruption rejection, no-clobber publication and shared-cache failure safety. Final consolidated source verification passed231 Python tests and30 viewer tests, and binds65 tested source files. The frozen source-verification report is recipe evidence.
 
 ## Double-click interaction
 
@@ -32,4 +32,4 @@ The conservative planning projection is239,546,690 bytes raw and258,701,968 byte
 
 ## Delivery status
 
-The same Site identity is retained. Its current audience was public at policyrevision2 when this update started; publication will preserve that audience. New recipe/source QA, actual imports and child generation, final web export/publication, matched figure, performance evidence and a separately audited research ZIP remain in progress.
+The same Site identity is retained. Its current audience was public at policyrevision2 when this update started; publication will preserve that audience. The new recipe is frozen at canonical SHA256 `5459ae91413055edd777592a363dc7e9ed8d03f99ff3657fa9524676a48c9bfd`, with141 metadata bindings. Source QA and all root imports are complete. Siteversion5 already publishes the reviewed double-click controls on earlier v3 pixels. New child generation, final web export/publication, matched figure, performance evidence and a separately audited research ZIP remain in progress.
