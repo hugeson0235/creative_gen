@@ -39,6 +39,16 @@ test('only actual linked children can be entered; parent trail is stable', () =>
   assert.deepEqual(ancestry(nodes, 'child').map(node => node.id), ['root', 'child']);
   assert.deepEqual(ancestry({ child }, 'child').map(node => node.id), ['child']);
 });
+test('tile pack slices keep the exact indexed bytes and reject truncated packs', async () => {
+  const { tilePackImages } = await import('../dist/viewer.js');
+  const pack = new ArrayBuffer(13);
+  const sizes = new DataView(pack);
+  sizes.setUint32(0, 2, true);
+  sizes.setUint32(4, 3, true);
+  new Uint8Array(pack, 8).set([1, 2, 3, 4, 5]);
+  assert.deepEqual(tilePackImages(pack, 2).map(bytes => [...bytes]), [[1, 2], [3, 4, 5]]);
+  assert.throws(() => tilePackImages(pack.slice(0, -1), 2), /tile pack/i);
+});
 test('ancestry rejects cycles rather than locking the browser', () => {
   assert.throws(() => ancestry({ a: { id: 'a', parent_id: 'b' }, b: { id: 'b', parent_id: 'a' } }, 'a'), /cycle/i);
 });
@@ -74,19 +84,40 @@ test('manifest validation rejects mismatched labels and broken recursive links',
 
 // A controlled image loader exercises the real renderer's asynchronous state,
 // without a browser, network request, or fabricated gallery asset.
-async function rendererHarness({ width = 1000, height = 800, dpr = 1, callbacks = {} } = {}) {
+async function rendererHarness({ width = 1000, height = 800, dpr = 1, bezel = 0, callbacks = {} } = {}) {
   const { MosaicViewer } = await import('../dist/viewer.js');
   const originals = { window: globalThis.window, Image: globalThis.Image, ResizeObserver: globalThis.ResizeObserver };
-  const loads = [], painted = [], states = [], detailErrors = [], handlers = new Map(), size = { width, height };
-  globalThis.window = { devicePixelRatio: dpr };
+  const loads = [], painted = [], draws = [], opacityDraws = [], erasures = [], states = [], detailErrors = [];
+  const handlers = new Map(), frames = new Map(), size = { width, height };
+  let frameId = 0;
+  globalThis.window = { devicePixelRatio: dpr,
+    requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
+    cancelAnimationFrame(id) { frames.delete(id); } };
   globalThis.ResizeObserver = class { observe() {} };
   globalThis.Image = class { constructor() { this.naturalWidth = 2000; loads.push(this); } };
-  const context = new Proxy({}, { get: (_target, name) => name === 'drawImage' ? image => painted.push(image.src) : () => {} });
+  const savedContext = [];
+  const context = new Proxy({ globalAlpha: 1, globalCompositeOperation: 'source-over' }, { get(target, name) {
+    if (name === 'drawImage') return (image, ...rect) => {
+      painted.push(image.src);
+      draws.push({ image, rect });
+      opacityDraws.push({ image, opacity: target.globalAlpha });
+    };
+    if (name === 'save') return () => savedContext.push({ ...target });
+    if (name === 'restore') return () => Object.assign(target, savedContext.pop());
+    if (name === 'fillRect') return () => {
+      if (target.globalCompositeOperation === 'destination-out') erasures.push(target.globalAlpha);
+    };
+    return target[name] ?? (() => {});
+  } });
   const canvas = { getContext: () => context, addEventListener: (name, handler) => handlers.set(name, handler),
     getBoundingClientRect: () => ({ left: 17, top: 23, ...size }), focus() {}, setPointerCapture() {},
-    classList: { add() {}, remove() {} }, parentElement: { getBoundingClientRect: () => ({ ...size }) } };
+    classList: { add() {}, remove() {} }, parentElement: { getBoundingClientRect: () => ({ width: size.width + 2 * bezel, height: size.height + 2 * bezel }) } };
   const viewer = new MosaicViewer(canvas, { onState: state => states.push(state), onDetailError: () => detailErrors.push('error'), ...callbacks });
-  return { viewer, loads, painted, states, detailErrors, dispatch(name, values = {}) {
+  return { viewer, loads, painted, draws, opacityDraws, erasures, states, detailErrors,
+    stepFrame(timestamp) {
+      const callbacks = [...frames.values()]; frames.clear();
+      for (const callback of callbacks) callback(timestamp);
+    }, dispatch(name, values = {}) {
     const event = { button: 0, clientX: 17, clientY: 23, preventDefault() { this.defaultPrevented = true; }, ...values };
     handlers.get(name)?.(event); return event;
   }, setSize(width, height) { Object.assign(size, { width, height }); },
@@ -98,6 +129,465 @@ async function openInteractionNode(h, node = root) {
   h.loads.at(-1).onload(); await pending;
 }
 const canvasPoint = point => ({ clientX: point.x + 17, clientY: point.y + 23 });
+
+const zoomParentTile = { row: 4, col: 10, child_id: 'zoom-child' };
+const zoomParent = { id: 'zoom-parent', width: 8192, height: 8192, grid: 16, preview: 'parent.webp', tiles: [zoomParentTile] };
+const zoomChild = { id: 'zoom-child', width: 8192, height: 8192, grid: 16, preview: 'child.webp', tiles: [] };
+const zoomSource = { x: 5120, y: 2048 };
+
+const repeatTile = { ...zoomParentTile, image: 'original-repeat.webp' };
+const repeatBase = { ...zoomParent, tiles: [repeatTile] };
+const repeatMosaics = { [repeatBase.id]: repeatBase, [zoomChild.id]: zoomChild };
+const repeatManifestURL = 'https://example.test/manifest.json';
+
+test('zooming in fades the parent surroundings while keeping the child opaque', async () => {
+  const h = await rendererHarness({ callbacks: {
+    onZoomNavigate: direction => direction === 'in' ? { node: zoomChild, tile: repeatTile } : null
+  } });
+  try {
+    const opening = h.viewer.open(repeatBase, repeatManifestURL, 0, repeatMosaics);
+    for (const image of h.loads) image.onload();
+    await opening;
+    const [parentImage, childImage] = h.loads;
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(100);
+    const firstChildFrame = h.opacityDraws.length;
+    await flushImages();
+    assert.equal(h.viewer.node, zoomChild);
+    assert.deepEqual(h.opacityDraws.slice(firstChildFrame), [
+      { image: parentImage, opacity: 1 }, { image: childImage, opacity: 1 }
+    ]);
+    assert.equal(h.erasures.at(-1), 0);
+
+    const now = performance.now();
+    h.stepFrame(now + 70);
+    assert.ok(h.erasures.at(-1) > 0 && h.erasures.at(-1) < 1);
+    assert.deepEqual(h.opacityDraws.at(-1), { image: childImage, opacity: 1 });
+    const lastFrame = h.opacityDraws.length;
+    h.stepFrame(now + 1000);
+    assert.deepEqual(h.opacityDraws.slice(lastFrame), [{ image: childImage, opacity: 1 }]);
+    assert.equal(h.loads.length, 2, 'the transition reuses the two decoded mosaics');
+  } finally { h.restore(); }
+});
+
+test('reversing an inward handoff preserves the current parent opacity', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
+    return { node: direction === 'in' ? zoomChild : repeatBase, tile: repeatTile };
+  } } });
+  try {
+    const opening = h.viewer.open(repeatBase, repeatManifestURL, 0, repeatMosaics);
+    for (const image of h.loads) image.onload();
+    await opening;
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(100);
+    await flushImages();
+    h.stepFrame(performance.now() + 70);
+    const opacity = 1 - h.erasures.at(-1);
+    assert.ok(opacity > 0 && opacity < 1);
+
+    h.viewer.zoom(0.7);
+    h.viewer.zoom(0.7);
+    await flushImages();
+    assert.equal(h.viewer.node, repeatBase);
+    assert.deepEqual(h.opacityDraws.slice(-2), [
+      { image: h.loads[0], opacity }, { image: h.loads[1], opacity: 1 }
+    ]);
+  } finally { h.restore(); }
+});
+
+test('zooming out keeps the child opaque while revealing the parent across frames', async () => {
+  const progress = [];
+  const h = await rendererHarness({ callbacks: {
+    onZoomNavigate: direction => direction === 'out' ? { node: repeatBase, tile: repeatTile } : null,
+    onZoomTransition: opacity => progress.push(opacity)
+  } });
+  try {
+    const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, repeatMosaics);
+    h.loads[0].onload(); await opening;
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(0.7);
+    h.loads[1].onload(); await flushImages();
+    const [childImage, parentImage] = h.loads;
+    assert.equal(h.viewer.node, repeatBase);
+    assert.deepEqual(h.opacityDraws.slice(-2), [
+      { image: parentImage, opacity: 0 }, { image: childImage, opacity: 1 }
+    ]);
+
+    const now = performance.now();
+    h.stepFrame(now + 70);
+    const midway = h.opacityDraws.slice(-2);
+    assert.equal(midway[0].image, parentImage);
+    assert.ok(midway[0].opacity > 0 && midway[0].opacity < 1);
+    assert.deepEqual(midway[1], { image: childImage, opacity: 1 });
+    h.stepFrame(now + 1000);
+    assert.deepEqual(h.opacityDraws.slice(-2), [
+      { image: parentImage, opacity: 1 }, { image: childImage, opacity: 1 }
+    ]);
+    assert.equal(progress.at(-1), 1);
+  } finally { h.restore(); }
+});
+
+test('Fit settles an outward reveal before showing the centered parent', async () => {
+  const progress = [];
+  const h = await rendererHarness({ callbacks: {
+    onZoomNavigate: direction => direction === 'out' ? { node: repeatBase, tile: repeatTile } : null,
+    onZoomTransition: opacity => progress.push(opacity)
+  } });
+  try {
+    const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, repeatMosaics);
+    h.loads[0].onload(); await opening;
+    h.viewer.zoom(0.7);
+    h.loads[1].onload(); await flushImages();
+    h.viewer.fit();
+    assert.deepEqual(h.viewer.view, h.viewer.wholeImageFit());
+    assert.equal(h.opacityDraws.at(-2).opacity, 1);
+    const draws = h.opacityDraws.length;
+    h.stepFrame(performance.now() + 1000);
+    assert.deepEqual(progress, [1]);
+    assert.equal(h.opacityDraws.length, draws);
+  } finally { h.restore(); }
+});
+
+test('an ordinary expandable tile paints the destination and its own nested mosaic before entry', async () => {
+  const deepTile = { row: 1, col: 2, child_id: 'deep-mosaic', image: 'original-deep.webp' };
+  const destination = { ...zoomChild, tiles: [deepTile] };
+  const deep = { ...zoomChild, id: 'deep-mosaic', preview: 'deep.webp' };
+  const mosaics = { [zoomParent.id]: zoomParent, [destination.id]: destination, [deep.id]: deep };
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
+    return direction === 'in' ? { node: destination, tile } : { node: zoomParent, tile: zoomParentTile };
+  } } });
+  try {
+    const opening = h.viewer.open(zoomParent, repeatManifestURL, 0, mosaics);
+    assert.deepEqual(h.loads.map(image => new URL(image.src).pathname), ['/parent.webp', '/child.webp', '/deep.webp']);
+    for (const image of h.loads) image.onload();
+    await opening;
+    const [parentImage, childImage, deepImage] = h.loads;
+    const childRect = { image: childImage, rect: [zoomSource.x, zoomSource.y, 512, 512] };
+    const nestedRect = { image: deepImage, rect: [zoomSource.x + 64, zoomSource.y + 32, 32, 32] };
+    assert.deepEqual(h.draws.slice(-3), [{ image: parentImage, rect: [0, 0, 8192, 8192] }, childRect, nestedRect]);
+
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(100);
+    const { x, y, scale } = h.viewer.view;
+    const aperture = nestedRect.rect.map((value, i) => value * scale + (i === 0 ? x : i === 1 ? y : 0));
+    await flushImages();
+    assert.equal(h.viewer.node.id, destination.id);
+    assert.deepEqual(h.draws.slice(-2), [
+      { image: childImage, rect: [0, 0, 8192, 8192] },
+      { image: deepImage, rect: [1024, 512, 512, 512] }
+    ]);
+    const view = h.viewer.view;
+    const inside = h.draws.at(-1).rect.map((value, i) => value * view.scale + (i === 0 ? view.x : i === 1 ? view.y : 0));
+    assert.ok(inside.every((value, i) => Math.abs(value - aperture[i]) < 1e-8));
+
+    h.viewer.zoom(0.7);
+    h.viewer.zoom(0.7);
+    await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+    assert.equal(h.loads.length, 3, 'the same decoded mosaics are used in both directions');
+    assert.deepEqual(h.draws.slice(-2), [childRect, nestedRect]);
+  } finally { h.restore(); }
+});
+
+test('the repeat cell paints its destination at fit and reuses the same image through both handoffs', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
+    return direction === 'in' ? { node: zoomChild, tile: repeatTile } : { node: repeatBase, tile: repeatTile };
+  } } });
+  try {
+    const opening = h.viewer.open(repeatBase, repeatManifestURL, 0, repeatMosaics);
+    assert.deepEqual(h.loads.map(image => image.src), ['https://example.test/parent.webp', 'https://example.test/child.webp']);
+    const [basePreview, destination] = h.loads;
+    basePreview.onload(); await flushImages();
+    assert.equal(h.viewer.ready, false, 'the first frame waits for the repeat artwork');
+    destination.onload(); await opening;
+    const cell = { image: destination, rect: [zoomSource.x, zoomSource.y, 512, 512] };
+    assert.deepEqual(h.draws.at(-1), cell);
+
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(100);
+    assert.deepEqual(h.draws.at(-1), cell, 'the original detail tile never replaces the destination image');
+    await flushImages();
+    assert.equal(h.loads.length, 2, 'zooming in reuses the already displayed image');
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.deepEqual(h.draws.at(-1), { image: destination, rect: [0, 0, 8192, 8192] });
+
+    h.viewer.zoom(0.7);
+    h.viewer.zoom(0.7);
+    await flushImages();
+    assert.equal(h.loads.length, 2, 'zooming out reuses both decoded mosaics');
+    assert.equal(h.viewer.node.id, repeatBase.id);
+    assert.deepEqual(h.draws.at(-1), cell);
+  } finally { h.restore(); }
+});
+
+test('the parent preview still loads when the repeat artwork is unavailable', async () => {
+  const h = await rendererHarness();
+  try {
+    const opening = h.viewer.open(repeatBase, repeatManifestURL, 0, repeatMosaics);
+    assert.equal(h.loads.length, 2);
+    h.loads[0].onload(); h.loads[1].onerror(); await opening;
+    assert.equal(h.viewer.ready, true);
+    assert.deepEqual(h.painted, ['https://example.test/parent.webp']);
+    assert.deepEqual(h.detailErrors, ['error']);
+  } finally { h.restore(); }
+});
+
+test('wheel zoom enters an expandable crop without a blank frame and keeps its anchor', async () => {
+  const commits = [];
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
+    assert.equal(direction, 'in'); assert.equal(tile, zoomParentTile);
+    return { node: zoomChild, tile, commit: () => commits.push(zoomChild.id) };
+  } } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    h.viewer.view = { scale: 1.3, x: 400 - (zoomSource.x + 128) * 1.3, y: 260 - (zoomSource.y + 224) * 1.3 };
+    const cursor = { x: 400, y: 260 };
+    const wheel = h.dispatch('wheel', { ...canvasPoint(cursor), deltaY: -120 });
+    assert.equal(wheel.defaultPrevented, true);
+    assert.equal(h.loads.length, 2, 'the crossing requests the child preview');
+    assert.equal(h.viewer.node.id, zoomParent.id);
+    assert.equal(h.viewer.ready, true);
+    assert.deepEqual(commits, []);
+    const scale = h.viewer.view.scale;
+    h.loads.at(-1).onload(); await flushImages();
+    assert.deepEqual(h.states, ['loading', 'ready', 'ready']);
+    assert.deepEqual(commits, [zoomChild.id]);
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.equal(h.viewer.view.scale, scale / 16);
+    const anchor = screenToImage(cursor, h.viewer.view);
+    assert.ok(Math.abs(anchor.x - 128 * 16) < 1e-8);
+    assert.ok(Math.abs(anchor.y - 224 * 16) < 1e-8);
+  } finally { h.restore(); }
+});
+
+test('small wheel steps from Fit keep a stationary cursor on the expandable tile', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: (_direction, tile) => ({ node: zoomChild, tile }) } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    const center = { x: zoomSource.x + 256, y: zoomSource.y + 256 };
+    const cursor = imageToScreen(center, h.viewer.view);
+    for (let step = 0; step < 115 && h.loads.length === 1; step++) {
+      h.dispatch('wheel', { ...canvasPoint(cursor), deltaY: -14 });
+      assert.equal(hitTile(zoomParent, screenToImage(cursor, h.viewer.view)), zoomParentTile);
+    }
+    assert.equal(h.loads.length, 2, 'a stationary trackpad gesture reaches the child');
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+  } finally { h.restore(); }
+});
+
+test('auto zoom centers an offscreen linked tile and enters it from an unrelated pointer position', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
+    assert.equal(direction, 'in'); assert.equal(tile, zoomParentTile);
+    return { node: zoomChild, tile };
+  } } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    h.viewer.view = { scale: 1.3, x: 0, y: 0 };
+    const wheel = { ...canvasPoint({ x: 80, y: 130 }), deltaY: -120 };
+    h.dispatch('wheel', wheel);
+    assert.equal(h.loads.length, 1, 'pointer zoom does not enter from an unlinked area');
+    h.viewer.setAutoZoom(true);
+    h.dispatch('wheel', wheel);
+    assert.equal(h.loads.length, 2);
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.deepEqual(imageToScreen({ x: 4096, y: 4096 }, h.viewer.view), { x: 500, y: 400 });
+  } finally { h.restore(); }
+});
+
+test('auto zoom leaves the whole image centered at fit and follows a diagonal path into the same crop', async () => {
+  const h = await rendererHarness({ bezel: 1, callbacks: { onZoomNavigate: (_direction, tile) => ({ node: zoomChild, tile }) } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    const canvasCenter = { x: 500, y: 400 };
+    const tileCenter = { x: zoomSource.x + 256, y: zoomSource.y + 256 };
+    assert.deepEqual(imageToScreen({ x: 4096, y: 4096 }, h.viewer.view), canvasCenter);
+    const start = imageToScreen(tileCenter, h.viewer.view);
+    h.viewer.setAutoZoom(true);
+    assert.deepEqual(imageToScreen(tileCenter, h.viewer.view), start);
+
+    const wheel = { ...canvasPoint({ x: 70, y: 710 }), deltaY: -28 };
+    let previous = start;
+    for (let step = 0; step < 65 && h.loads.length === 1; step++) {
+      h.dispatch('wheel', wheel);
+      const point = imageToScreen(tileCenter, h.viewer.view);
+      assert.ok(Math.abs(point.x - canvasCenter.x) < Math.abs(previous.x - canvasCenter.x));
+      assert.ok(Math.abs(point.y - canvasCenter.y) < Math.abs(previous.y - canvasCenter.y));
+      if (step === 0) {
+        assert.ok(Math.abs(point.x - canvasCenter.x) > Math.abs(start.x - canvasCenter.x) * 0.9);
+        assert.ok(Math.abs(point.y - canvasCenter.y) > Math.abs(start.y - canvasCenter.y) * 0.9);
+      }
+      previous = point;
+    }
+    assert.equal(h.loads.length, 2);
+    const crop = imageToScreen(zoomSource, h.viewer.view);
+    const cropScale = h.viewer.view.scale;
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.ok(Math.hypot(h.viewer.view.x - crop.x, h.viewer.view.y - crop.y) < 1e-8);
+    assert.equal(h.viewer.view.scale, cropScale / 16);
+    const center = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
+    assert.ok(Math.hypot(center.x - canvasCenter.x, center.y - canvasCenter.y) < 1e-8);
+    h.setSize(1100, 900);
+    h.viewer.resize();
+    const resizedCenter = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
+    assert.ok(Math.hypot(resizedCenter.x - 550, resizedCenter.y - 450) < 1e-8);
+    assert.equal(h.viewer.view.scale, cropScale / 16);
+  } finally { h.restore(); }
+});
+
+test('auto zoom honors a selected link and cancels its pending handoff when disabled', async () => {
+  const selectedTile = { row: 5, col: 7, child_id: zoomChild.id };
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(_direction, tile) {
+    assert.equal(tile, selectedTile);
+    return { node: zoomChild, tile };
+  } } });
+  try {
+    await openInteractionNode(h, { ...zoomParent, tiles: [zoomParentTile, selectedTile] });
+    h.viewer.select(selectedTile);
+    h.viewer.setAutoZoom(true);
+    h.viewer.zoom(100, { x: 50, y: 50 });
+    assert.equal(h.loads.length, 2);
+    const preview = h.loads.at(-1);
+    h.viewer.setAutoZoom(false);
+    assert.equal(preview.src, '');
+    await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+  } finally { h.restore(); }
+});
+
+test('auto zoom out reveals the parent tile around the canvas center', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
+    assert.equal(direction, 'out');
+    return { node: zoomParent, tile: zoomParentTile };
+  } } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoZoom(true);
+    h.dispatch('wheel', { ...canvasPoint({ x: 40, y: 90 }), deltaY: 180 });
+    assert.equal(h.loads.length, 2);
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+    const center = imageToScreen({ x: zoomSource.x + 256, y: zoomSource.y + 256 }, h.viewer.view);
+    assert.ok(Math.abs(center.x - 500) < 1e-8 && Math.abs(center.y - 400) < 1e-8);
+    const fit = h.viewer.wholeImageFit();
+    const wholeCenter = { x: 4096, y: 4096 };
+    const initial = imageToScreen(wholeCenter, h.viewer.view);
+    h.viewer.zoom(0.82, { x: 40, y: 90 });
+    const midway = imageToScreen(wholeCenter, h.viewer.view);
+    assert.ok(Math.abs(midway.x - 500) < Math.abs(initial.x - 500));
+    assert.ok(Math.abs(midway.y - 400) < Math.abs(initial.y - 400));
+    h.viewer.zoom(fit.scale * 0.6 / h.viewer.view.scale, { x: 40, y: 90 });
+    assert.deepEqual(h.viewer.view, fit);
+    assert.equal(h.loads.length, 2, 'zooming past fit shows the centered whole image before another handoff');
+  } finally { h.restore(); }
+});
+
+test('panning cancels a pending zoom handoff before it can open offscreen', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: (_direction, tile) => ({ node: zoomChild, tile }) } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    h.viewer.view = { scale: 1.3, x: 400 - (zoomSource.x + 256) * 1.3, y: 260 - (zoomSource.y + 256) * 1.3 };
+    h.dispatch('wheel', { ...canvasPoint({ x: 400, y: 260 }), deltaY: -120 });
+    assert.equal(h.loads.length, 2);
+    const preview = h.loads.at(-1);
+    h.dispatch('keydown', { key: 'ArrowLeft' });
+    assert.equal(preview.src, '');
+    await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+  } finally { h.restore(); }
+});
+
+test('line-mode wheel zooms out of a fitted child in a few notches', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
+    assert.equal(direction, 'out');
+    return { node: zoomParent, tile: zoomParentTile };
+  } } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    const cursor = canvasPoint({ x: 500, y: 400 });
+    for (let notch = 0; notch < 3 && h.loads.length === 1; notch++) {
+      h.dispatch('wheel', { ...cursor, deltaMode: 1, deltaY: 3 });
+    }
+    assert.equal(h.loads.length, 2);
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+  } finally { h.restore(); }
+});
+
+test('zoom out from a fitted child reveals the same parent tile and allows zooming back in', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
+    assert.equal(tile, direction === 'out' ? null : zoomParentTile);
+    return { node: direction === 'out' ? zoomParent : zoomChild, tile: zoomParentTile };
+  } } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.dispatch('keydown', { key: '-' });
+    assert.equal(h.loads.length, 2, 'one zoom step from fit reaches the parent');
+    const childScale = h.viewer.view.scale;
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomParent.id);
+    assert.equal(h.viewer.selected, zoomParentTile);
+    assert.equal(h.viewer.view.scale, childScale * 16);
+    const center = imageToScreen({ x: zoomSource.x + 256, y: zoomSource.y + 256 }, h.viewer.view);
+    assert.ok(Math.abs(center.x - 500) < 1e-8 && Math.abs(center.y - 400) < 1e-8);
+    h.dispatch('keydown', { key: '=' });
+    assert.equal(h.loads.length, 2, 'returning to fit stays inside the handoff thresholds');
+    h.viewer.zoom(1.5);
+    assert.equal(h.loads.length, 3, 'the next control step reopens the highlighted tile');
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.equal(h.viewer.selected, null);
+  } finally { h.restore(); }
+});
+
+test('reversing zoom or opening another specimen cancels a pending zoom handoff', async () => {
+  const commits = [];
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: () => ({ node: zoomParent, tile: zoomParentTile, commit: () => commits.push(true) }) } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.zoom(0.7);
+    assert.equal(h.loads.length, 2);
+    const first = h.loads.at(-1);
+    const completeFirst = first.onload;
+    h.viewer.zoom(1.5);
+    assert.equal(first.src, '', 'a reversed gesture aborts the unused preview');
+    completeFirst(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    h.viewer.zoom(0.6);
+    assert.equal(h.loads.length, 3);
+    const second = h.loads.at(-1);
+    const completeSecond = second.onload;
+    await openInteractionNode(h, { ...zoomChild, id: 'another-specimen' });
+    assert.equal(second.src, '', 'explicit navigation cancels a zoom handoff');
+    completeSecond(); await flushImages();
+    assert.equal(h.viewer.node.id, 'another-specimen');
+    assert.deepEqual(commits, []);
+  } finally { h.restore(); }
+});
+
+test('a pinch keeps both pointers and its moving center through the zoom handoff', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: () => ({ node: zoomChild, tile: zoomParentTile }) } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    const imagePoint = { x: zoomSource.x + 256, y: zoomSource.y + 256 };
+    h.viewer.view = { scale: 1.33, x: 500 - imagePoint.x * 1.33, y: 400 - imagePoint.y * 1.33 };
+    h.dispatch('pointerdown', { ...canvasPoint({ x: 460, y: 400 }), pointerId: 1 });
+    h.dispatch('pointerdown', { ...canvasPoint({ x: 540, y: 400 }), pointerId: 2 });
+    h.dispatch('pointermove', { ...canvasPoint({ x: 570, y: 400 }), pointerId: 2 });
+    assert.equal(h.loads.length, 2);
+    h.loads.at(-1).onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.equal(h.viewer.pointers.size, 2);
+    assert.equal(h.viewer.gesture, true);
+    const anchor = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
+    assert.ok(Math.abs(anchor.x - 515) < 1e-8 && Math.abs(anchor.y - 400) < 1e-8);
+    const scale = h.viewer.view.scale;
+    h.dispatch('pointermove', { ...canvasPoint({ x: 590, y: 400 }), pointerId: 2 });
+    assert.ok(h.viewer.view.scale > scale);
+  } finally { h.restore(); }
+});
 
 test('double-click enters the clicked expandable tile through current pan and zoom', async () => {
   const entered = [], h = await rendererHarness({ callbacks: { onEnter: tile => entered.push(tile) } });

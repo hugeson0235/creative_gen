@@ -2,12 +2,48 @@
 
 A Pokémon photomosaic generator and an interactive Pokédex. A Charizard is made of Charmeleon tiles; selected tiles open into Charmeleon mosaics made of Charmander. The same sparse-tree format supports other evolution paths and branches.
 
-Two generation methods share one self-trained LoRA and the same generated global target:
+The Pokédex lists the 151 original Pokémon. The 126 species on two- or three-stage Gen I evolution paths open 16×16 PhotoQuilt mosaics. Zoom into marked tiles to follow the evolution cycle, and zoom out to reverse the transition. [Live Pokédex](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site)
 
-- **Bootstrapped:** upsample a generated clean latent, apply DDIM scheduler noise, then independently denoise predecessor-species tiles.
-- **Guided:** add bounded, low-frequency image-space guidance during early tile denoising. Gradients pass through the clean-latent conversion and original VAE; the UNet score is stopped to bound memory. This is an approximation, not an exact reproduction of either guidance paper.
+## Repository setup
 
-The browser reads exported images. It does not run diffusion or call a commercial model API.
+This repository contains the viewer, training and inference code, source recipes, and project documentation. The training corpus, model checkpoints, hosting configuration, and browser gallery packs are separate artifacts. Historical report links under `runs/`, `models/`, `artifacts/`, and `deliverables/` refer to files produced by those workflows.
+
+Install the Python dependencies and check out the original PhotoQuilt source at the pinned revision. CUDA is required for the gallery render.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock -r requirements-dev.txt
+git submodule update --init PhotoQuilt
+```
+
+Run the viewer unit tests with `node --test web/tests/*.test.mjs`. To use the full gallery locally, place an exported atlas data directory at `web/dist/data` and serve `web/dist` over HTTP.
+
+### Portrait-target render
+
+The current render uses each Pokédex portrait over a type-appropriate natural background. It uses the Gen I 100,000-step full UNet and stock PhotoQuilt controls. The 56 evolution paths produce 128 mosaics, each with a 16×16 grid of 512-pixel tiles.
+
+Prepare the [Gen I artwork corpus](recipes/depictions-gen1-artwork.json). The [pinned Gen I render plan](recipes/gen1-portrait-plan.json) supplies the evolution paths and model corpus binding. A site data directory containing `dex/profiles.json` and its associated artwork supplies the exact displayed portraits. The portrait preparation step needs that directory, the completed corpus, and the render plan. For a standard workspace layout:
+
+```bash
+.venv/bin/python runs/photoquilt-portrait-rerender/prepare_inputs.py \
+  --plan recipes/gen1-portrait-plan.json \
+  --site-data web/dist/data \
+  --corpus data/pokemon-gen1-artwork \
+  --output runs/photoquilt-portrait-rerender/inputs
+
+tmux new-session -s photoquilt-portraits
+.venv/bin/python -u runs/photoquilt-portrait-rerender/run_queue.py \
+  --plan "$PWD/runs/photoquilt-portrait-rerender/inputs/plan.json" \
+  --model "$PWD/models/pokemon-gen1-full"
+```
+
+The queue uses Linux shared memory for temporary native PNGs and writes verified family packs and progress to `runs/photoquilt-portrait-rerender/`. An expandable tile displays a preview of the mosaic it opens. The sections below record earlier experiments, including the original Bootstrapped and Guided methods.
+
+## Gen I release
+
+Version 14 has 56 PhotoQuilt paths and 128 mosaics at 16×16, including separate Eevee branches for Vaporeon, Jolteon, and Flareon. The new dense UNet trained from the original SD2 base for 100,000 successful optimizer updates with zero skips. It used a foreground weight of 12 and 1,134 image-and-mask pairs derived from 378 approved depictions of the 126 species. [Corpus recipe](recipes/depictions-gen1-artwork.json) · [Training receipt](runs/photoquilt-gen1/training-complete.json)
+
+PhotoQuilt uses native 512-pixel AVIF tiles at quality 12, with at least quality 20 on links. The older Guided and Bootstrapped comparisons use more heavily compressed ordinary detail tiles to fit the hosting budget. [Archive and gallery verification](runs/photoquilt-gen1/assembly-legacy-q2.json)
 
 ## Nested16 update
 
@@ -30,6 +66,56 @@ With the selected weights, external base model and bound evidence available, the
 ```
 
 Choose unused candidate/report paths. The nested16 display exporter creates AVIF copies directly from verified native artifacts, with a measured payload guard; `release stage` is the older export path and does not reproduce this update's display encoding. Originals remain PNG/PT. The actual final source archive passed complete payload/CRC checks and the 256MiB service cap; bounded display review records softened fine detail and remaining model errors. The older v3 workflow below remains as its historical recipe and evidence.
+
+## PhotoQuilt comparison
+
+The PhotoQuilt tab uses the authors' SD 2.1 entry point at commit `60a1b1a3b95f00f47d2c5a82caa9c5976c693194`. Its tile denoiser uses the fully fine-tuned SD2-base UNet described below. The original PhotoQuilt defaults are a 50-step DDIM schedule with 35 tile steps after re-noising, CFG 7.5, a 768-pixel bootstrap, 512-pixel tiles, zero overlap, tile batch 4 and seed 0. The atlas supplies its generated target and a tile species prompt at 8192×8192 for a 16×16 grid. [Official implementation](https://github.com/KooroshRH/PhotoQuilt)
+
+The prior PhotoQuilt refresh used `models/pokemon-v4-photoquilt`, a continuation of the 18,300-update Pokémon LoRA. It completed 6,000 additional optimizer updates at learning rate `2.5e-5` with seed 2030 and zero skips. The comparison used the existing outer reference images. [Checkpoint audit](models/pokemon-v4-photoquilt/verification.json) · [Matched prompt and seed review](runs/photoquilt-retune/matched-panel/review.json)
+
+The earlier LoRA release covered all 12 evolution lines with 25 verified 16×16 mosaics and 6,400 native 512×512 tiles. Each outer mosaic linked to its intermediate-stage mosaic. The Venusaur line also linked to a Bulbasaur mosaic and back to Venusaur. [Earlier render verification](runs/photoquilt-gen89/generation-verification.json) · [Stock Charizard comparison](runs/photoquilt-official/charizard/visual-review/matched-root-methods.jpg)
+
+### Generation 8 and 9 training data
+
+The expanded corpus retains the 1,296 original contextual images and adds 352 composites from 106 distinct native 512×512 game renders. Generation 8 contributes 40 depictions and Generation 9 contributes 66 across the 36 gallery species. The source recipe pins the exact files and animation frames. Front and rear views use separate captions, and the composites retain aligned foreground masks and the six photographic backgrounds. [Source recipe](recipes/depictions-v5-gen89.json) · [PokeAPI sprite repository](https://github.com/PokeAPI/sprites)
+
+The `models/pokemon-v5-gen89` adapter continues the v4 checkpoint for 6,000 optimizer updates at learning rate `2.5e-5` with seed 2031. It completed 30,300 cumulative updates with zero skips. All 25 PhotoQuilt mosaics use the new adapter and the existing outer targets. In the 36 fixed prompt and seed comparisons, the new adapter was visually preferred in 19 cases, the previous one in 12, with five ties. [Checkpoint audit](models/pokemon-v5-gen89/verification.json) · [Matched prompt and seed review](runs/photoquilt-gen89/matched-panel/review.json)
+
+```bash
+.venv/bin/python -m pokemon_mosaic.data_v5 --base data/pokemon-v3 --output data/pokemon-v5
+```
+
+Run `scripts/run_photoquilt.py` for each family. Choose an unused output root when repeating a run. Supply a completed LoRA training directory with `--adapter`. Child coordinates are zero-based, and the child run uses the selected tile from that output root.
+
+```bash
+.venv/bin/python scripts/run_photoquilt.py charizard --adapter models/pokemon-v5-gen89 --output-root runs/photoquilt-repeat
+.venv/bin/python scripts/run_photoquilt.py charizard --adapter models/pokemon-v5-gen89 --parent-tile 2 15 --output-root runs/photoquilt-repeat
+```
+
+The recursive grass line adds a third native mosaic. Once the Venusaur and Ivysaur renders are complete, `--base-review` accepts a selection receipt from the Ivysaur run and uses that exact Bulbasaur crop as the target. The third mosaic composes Bulbasaur from Venusaur tiles. One reviewed tile points back to the canonical Venusaur mosaic so the viewer can repeat all three stages.
+
+To stage completed results, pass the current gallery catalog and each root run record to `scripts/export_photoquilt.py`, with `--child` for each linked nested run, `--replace` to update existing PhotoQuilt entries and `--output` for a new overlay directory. The exporter crops the official stitched PNG on its tile boundaries and checks that each child's input matches the exact parent crop. Use `--tile-quality` and `--tile-speed` to configure AVIF encoding for browser tiles. The tiles retain their native 512×512 dimensions.
+
+Run `scripts/pack_site_gallery.py` on the assembled, unpacked static output before packaging the full atlas for hosting. It groups AVIF files into compressed 4×4 blocks and compresses the manifests. The viewer reads each block on demand and the stored tile and manifest checksums still refer to the original bytes.
+
+### Full fine-tuning from the original SD2 checkpoint
+
+The artwork corpus covers 354 Pokémon on 121 complete three-stage evolution paths. It contains 3,141 examples from 354 official artwork PNGs, 339 Dream World SVGs, and 354 HOME PNGs. The corpus recipe pins the evolution data, original artwork files, and the missing source entries. The training run updates all 865,910,724 UNet parameters. The VAE and text encoder supply conditioning with frozen weights. [Corpus recipe](recipes/depictions-full-artwork.json)
+
+```bash
+.venv/bin/python -m pokemon_mosaic.data_artwork --output data/pokemon-full-artwork
+OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 .venv/bin/python -m pokemon_mosaic.train_full \
+  --data data/pokemon-full-artwork --output models/pokemon-full-artwork \
+  --local-files-only --no-gradient-checkpointing --checkpoint-every 1000
+```
+
+The completed run exported the dense UNet after 65,536 successful optimizer updates with zero skips. All 36 PhotoQuilt mosaics and their 9,216 native 512×512 tiles were generated with that checkpoint. To render the three stages for each of the 12 lines, run the queue with `--all-recursive`. Its review requests bind each nested target to its selected native parent crop. Each base mosaic then has a reviewed tile that reopens the outer mosaic. [Training receipt](runs/photoquilt-full/training-complete.json) · [Native render verification](runs/photoquilt-full/gallery/generation-verification.json)
+
+```bash
+.venv/bin/python runs/photoquilt-retune/supervise.py \
+  --full-model models/pokemon-full-artwork --all-recursive \
+  --work-root runs/recursive-release --output-root artifacts/photoquilt-full-artwork
+```
 
 ## Contextual 16×16 workflow
 

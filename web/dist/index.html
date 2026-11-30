@@ -2,42 +2,105 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17191d">
-  <meta name="description" content="Explore recursive Pokémon photomosaics. Zoom from an evolved Pokémon into the earlier evolutions that form its image, and compare two diffusion methods.">
-  <title>Pokédex · Recursive mosaics</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#9e303e">
+  <meta name="description" content="A Kanto Pokédex for exploring Pokémon evolution through recursive photomosaics.">
+  <title>Pokédex · Evolution Atlas</title>
+  <link rel="preload" href="fonts/barlow-condensed-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=10">
+  <script type="module" src="app.js?v=14"></script>
 </head>
 <body>
   <a class="skip-link" href="#artwork">Skip to mosaic</a>
-  <div class="app-shell">
-    <aside class="catalog" id="catalog-panel" aria-label="Pokémon catalog">
-      <div class="brand"><span class="ball" aria-hidden="true"></span><div><strong>POKÉDEX</strong><span>THE MOSAIC COLLECTION</span></div><button id="close-catalog" class="icon-button mobile-only" aria-label="Close catalog">×</button></div>
-      <div class="catalog-intro"><span class="eyebrow">A CLOSER LOOK</span><h1>Every evolution.<br>A new perspective.</h1><p>Explore Pokémon made of Pokémon.</p></div>
-      <div class="catalog-search"><label for="species-search">Find a Pokémon</label><div class="search-field"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input id="species-search" type="search" placeholder="Name or Pokédex number" autocomplete="off" spellcheck="false"></div></div>
-      <div class="list-heading"><span id="catalog-count">Loading catalog</span><label class="available-filter"><input id="available-only" type="checkbox"> Generated</label></div>
-      <nav id="species-list" class="species-list" aria-label="Choose a Pokémon"><p class="list-message">Loading species…</p></nav>
-      <div class="catalog-footer"><span class="live-mark" aria-hidden="true"></span><span id="gallery-count">Offline diffusion · interactive archive</span></div>
-    </aside>
-    <main class="workspace">
-      <header class="topbar"><div class="title-row"><button id="open-catalog" class="icon-button mobile-only" aria-label="Open catalog" aria-controls="catalog-panel" aria-expanded="false">☰</button><div><div class="eyebrow">RECURSIVE PHOTOMOSAICS</div><h2 id="species-title">The mosaic explorer</h2></div><span id="species-number" class="dex-number"></span></div><div class="method-control" role="group" aria-label="Generation method"><button type="button" data-method="bootstrap" aria-pressed="false">Bootstrapped</button><button type="button" data-method="guided" aria-pressed="true">Gradient guided</button></div></header>
-      <section class="context-strip" aria-label="Evolution context"><div id="evolution-path" class="evolution-path">Select a species to explore its evolution.</div><button type="button" id="about-toggle" aria-expanded="false" aria-controls="about-methods">About the methods</button></section>
-      <div id="about-methods" class="about-methods" hidden><p><strong>Two views of the same target.</strong> Guided mosaics align light and dark areas to bring out the larger Pokémon. Small Pokémon may still have the wrong colors or body shapes. Bootstrapped mosaics are included for comparison.</p><p>Evolved Pokémon are made of their earlier evolution. Highlighted tiles open into another mosaic. Some catalog entries do not have generated mosaics yet.</p><p>These images are generated in advance. Zoom in to inspect the small pictures, then zoom out to see the Pokémon they form.</p></div>
-      <section class="explorer" aria-label="Image explorer">
-        <div class="explorer-top"><nav id="breadcrumbs" aria-label="Mosaic depth"><span>Collection</span></nav><span id="depth-label" class="depth-label">ROOT VIEW</span></div>
-        <div class="artwork-stage" id="artwork-stage">
-          <canvas id="artwork" tabindex="0" role="application" aria-roledescription="zoomable mosaic" aria-label="Pokémon mosaic viewer" aria-describedby="canvas-help"></canvas>
-          <div id="viewer-state" class="viewer-state" role="status" aria-live="polite"><div class="state-symbol" aria-hidden="true"><span></span><span></span><span></span><span></span></div><span class="eyebrow" id="state-kicker">THE MOSAIC COLLECTION</span><h3 id="state-title">Loading the collection</h3><p id="state-description">Reading the local gallery catalog.</p><button id="retry-load" class="primary-button" hidden>Try again</button></div>
-          <div class="canvas-topline"><span id="node-summary"></span><label class="overlay-toggle"><input type="checkbox" id="show-overlay" checked><span>Expandable tiles</span></label></div>
-          <div class="canvas-bottomline"><span id="image-dimensions"></span><span id="detail-status" role="status"></span></div>
+  <main class="atlas" aria-label="Pokédex Evolution Atlas">
+    <header class="scene-header">
+      <div class="wordmark"><span class="device-lens" aria-hidden="true"></span><div><strong>Pokédex</strong><span>Kanto<span class="wordmark-context"> · Evolution Atlas</span></span></div></div>
+      <div class="device-vents" aria-hidden="true"></div>
+      <div class="scene-navigation">
+        <button type="button" id="focus-view" class="tool-button focus-view" aria-pressed="false"><span class="frame-icon" aria-hidden="true"></span><span id="focus-view-label">Full screen</span></button>
+        <button type="button" id="open-catalog" class="tool-button index-button" aria-label="Open Kanto index" aria-controls="catalog-panel" aria-haspopup="dialog" aria-expanded="false"><span class="index-icon" aria-hidden="true"></span><span>Index</span><kbd aria-hidden="true">/</kbd></button>
+      </div>
+    </header>
+
+    <div class="atlas-body">
+      <aside class="specimen-rail" aria-label="Current Pokémon">
+        <section class="specimen" aria-labelledby="species-title">
+          <div class="portrait-window"><img id="specimen-portrait" alt="" hidden></div>
+          <div class="specimen-readout">
+            <div class="specimen-kicker"><span id="species-number">No. —</span><span id="species-genus"></span></div>
+            <h1 id="species-title">Pokédex</h1>
+            <div id="species-types" class="type-list" aria-label="Pokémon types"></div>
+            <dl class="specimen-stats" id="species-stats" hidden>
+              <div id="height-stat"><dt>Height</dt><dd id="species-height"></dd></div>
+              <div id="weight-stat"><dt>Weight</dt><dd id="species-weight"></dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="evolution-panel" aria-labelledby="evolution-title">
+          <h2 id="evolution-title">Evolution line</h2>
+          <div id="evolution-path" class="evolution-path"></div>
+        </section>
+
+      </aside>
+
+      <section class="artwork-console" aria-label="Mosaic viewer">
+        <div class="screen-bezel">
+          <div class="scene-status">
+            <div class="scene-position"><span id="depth-label" class="depth-label">ROOT VIEW</span><nav id="breadcrumbs" aria-label="Mosaic depth"><span>Pokédex</span></nav></div>
+            <div class="scene-dimensions"><span id="node-summary"></span><span id="image-dimensions"></span></div>
+            <span id="detail-status" class="detail-status" role="status"></span>
+          </div>
+          <div class="artwork-stage" id="artwork-stage">
+            <div id="atlas-ambient" class="atlas-ambient" aria-hidden="true"></div>
+            <div class="atlas-grid" aria-hidden="true"></div>
+            <canvas id="artwork" tabindex="0" role="application" aria-roledescription="zoomable mosaic" aria-label="Pokémon mosaic viewer" aria-describedby="canvas-help"></canvas>
+            <div class="mosaic-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div id="viewer-state" class="viewer-state" role="status" aria-live="polite">
+              <span class="device-lens" aria-hidden="true"></span>
+              <h2 id="state-title">Opening Pokédex</h2>
+              <p id="state-description">Loading species and mosaics.</p>
+              <button type="button" id="retry-load" class="tool-button" hidden>Try again</button>
+            </div>
+          </div>
         </div>
-        <div class="viewer-toolbar"><div class="zoom-controls" role="group" aria-label="Image zoom"><button id="zoom-out" class="icon-button" aria-label="Zoom out" disabled>−</button><output id="zoom-level" aria-label="Image scale">—</output><button id="zoom-in" class="icon-button" aria-label="Zoom in" disabled>+</button><span class="toolbar-divider"></span><button id="fit-view" disabled>Fit image</button></div><button id="parent-node" disabled>Back to parent</button><span id="canvas-help">Scroll to zoom · double-click to fit or enter</span><button id="keyboard-toggle" class="help-button" aria-expanded="false" aria-controls="keyboard-help" aria-label="Keyboard controls">?</button></div>
-        <div id="keyboard-help" class="keyboard-help" hidden>Double-click a highlighted tile to enter its mosaic, another tile to fit its picture, or the background to fit the whole mosaic. Focus the image: arrow keys pan, + / − zoom, Home fits the whole mosaic, Enter opens the selected tile, and Backspace returns to its parent. Use the tile selector below to choose a tile with the keyboard. On touch screens, pinch to zoom and drag to pan.</div>
+
+        <footer class="scene-dock">
+          <div class="dock-controls">
+            <div class="viewer-toolbar" role="group" aria-label="Mosaic controls">
+              <div class="zoom-controls" role="group" aria-label="Image zoom">
+                <button type="button" id="zoom-out" class="zoom-key" aria-label="Zoom out" disabled>−</button>
+                <output id="zoom-level" aria-label="Image scale">—</output>
+                <button type="button" id="zoom-in" class="zoom-key" aria-label="Zoom in" disabled>+</button>
+              </div>
+              <button type="button" id="fit-view" class="tool-button dock-button" disabled>Fit</button>
+              <button type="button" id="parent-node" class="tool-button dock-button" disabled>Parent</button>
+              <button type="button" id="child-node" class="tool-button dock-button" disabled>Child</button>
+            </div>
+            <div class="dock-switches" role="group" aria-label="Mosaic options">
+              <label class="switch"><input type="checkbox" id="auto-zoom" checked autocomplete="off" aria-describedby="canvas-help"><span class="switch-track" aria-hidden="true"></span><span>Auto zoom</span></label>
+              <label class="switch"><input type="checkbox" id="show-overlay" checked autocomplete="off"><span class="switch-track" aria-hidden="true"></span><span>Mark nested tiles</span></label>
+            </div>
+          </div>
+          <p id="canvas-help" class="canvas-help">Zoom in anywhere to enter the next mosaic · Zoom out to go back</p>
+        </footer>
       </section>
-      <section class="tile-inspector" aria-labelledby="tile-heading"><div class="inspector-copy"><span class="eyebrow">LOOK INSIDE</span><h3 id="tile-heading">A mosaic at every scale</h3><p id="tile-description">Select a tile to see what it contains. Highlighted tiles have another world inside.</p></div><div class="tile-actions"><label class="sr-only" for="tile-select">Select a tile</label><select id="tile-select" disabled><option value="">Select a tile</option></select><button id="enter-tile" class="primary-button" disabled>Enter tile</button></div></section>
-      <footer class="workspace-footer"><span>Generated with diffusion. Assembled for discovery.</span><span id="artifact-status">Only generated gallery assets are shown.</span></footer>
-    </main>
-  </div>
+
+      <dialog class="catalog" id="catalog-panel" aria-labelledby="catalog-title">
+        <div class="catalog-shell">
+          <header class="catalog-header">
+            <div><h2 id="catalog-title">Kanto index</h2><p id="gallery-count"></p></div>
+            <button type="button" id="close-catalog" class="tool-button close-catalog" aria-label="Close catalog">×</button>
+          </header>
+          <div class="index-controls">
+            <label class="sr-only" for="species-search">Find a Pokémon</label>
+            <div class="search-field"><span class="search-icon" aria-hidden="true"></span><input id="species-search" type="search" placeholder="Search name or number" autocomplete="off" spellcheck="false"></div>
+            <div class="list-heading"><span id="catalog-count" role="status">Loading index</span><label class="switch available-filter"><input id="available-only" type="checkbox" checked autocomplete="off"><span class="switch-track" aria-hidden="true"></span><span>Generated only</span></label></div>
+          </div>
+          <nav id="species-list" class="species-list" aria-label="Choose a Pokémon"><p class="list-message">Loading species…</p></nav>
+        </div>
+      </dialog>
+    </div>
+  </main>
 </body>
 </html>

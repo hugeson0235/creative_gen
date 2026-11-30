@@ -5,6 +5,7 @@ Run the static server separately, then:
   .venv/bin/python scripts/browser_check.py --expected-pairs recipes/gallery-v2.json
 """
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -13,6 +14,28 @@ from urllib.parse import urljoin
 
 
 METHODS = {"bootstrap", "guided"}
+COMPARISON_METHODS = {"photoquilt"}
+
+# The newer viewer exposes selection as the white canvas outline.
+CANVAS_SELECTION_PROBE = """(() => {
+  if (window !== window.top) return;
+  window.__mosaicSelectedCell = '';
+  const context = CanvasRenderingContext2D.prototype;
+  const clear = context.clearRect, stroke = context.strokeRect;
+  context.clearRect = function(...args) {
+    if (this.canvas.id === 'artwork') window.__mosaicSelectedCell = '';
+    return clear.apply(this, args);
+  };
+  context.strokeRect = function(x, y, width, height) {
+    if (this.canvas.id === 'artwork' && this.strokeStyle === '#ffffff') {
+      const halfLine = this.lineWidth / 2;
+      const row = Math.round((y - halfLine) / (height + this.lineWidth));
+      const col = Math.round((x - halfLine) / (width + this.lineWidth));
+      window.__mosaicSelectedCell = `${row}:${col}`;
+    }
+    return stroke.call(this, x, y, width, height);
+  };
+})();"""
 
 
 def expected_pairs(profile):
@@ -40,7 +63,7 @@ def gallery_entries(catalog, expected=(), *, require_six=False):
         species, method = entry.get("species"), entry.get("method")
         if species not in names or not isinstance(species, str) or not re.fullmatch(r"[a-z0-9-]+", species):
             raise ValueError("Gallery entry does not identify a valid catalog species")
-        if method not in METHODS or not isinstance(entry.get("manifest"), str):
+        if method not in METHODS | COMPARISON_METHODS or not isinstance(entry.get("manifest"), str):
             raise ValueError("Gallery entry has an invalid method or manifest")
         pair = (species, method)
         if pair in pairs:
@@ -54,8 +77,33 @@ def gallery_entries(catalog, expected=(), *, require_six=False):
     return entries
 
 
+def generated_species(catalog):
+    galleries = {(entry["species"], entry["method"]) for entry in catalog.get("gallery", [])}
+    generated = {species for species, _ in galleries}
+    for species, bindings in catalog.get("generated_views", {}).items():
+        if any((binding["root_species"], method) in galleries for method, binding in bindings.items()):
+            generated.add(species)
+    return generated
+
+
+def validate_photoquilt_only_catalog(catalog):
+    methods = {entry["method"] for entry in catalog["gallery"]}
+    binding_methods = {method for bindings in catalog.get("generated_views", {}).values() for method in bindings}
+    if methods != {"photoquilt"} or binding_methods - {"photoquilt"}:
+        raise ValueError("A Pokédex with no method controls must contain only PhotoQuilt galleries and bindings")
+
+
+def assert_no_method_controls(page):
+    controls = "[data-method], .method-control, #about-toggle, #about-methods"
+    assert page.locator(controls).count() == 0, "Method controls remain in the Pokédex"
+    text = page.locator("body").inner_text()
+    assert not re.search(r"\b(?:methods?|photoquilt|bootstrapped|gradient guided)\b", text, re.I), (
+        "The Pokédex still displays generation method copy"
+    )
+
+
 def unavailable_species(catalog):
-    generated = {entry["species"] for entry in catalog.get("gallery", [])}
+    generated = generated_species(catalog)
     return next((entry for entry in catalog["species"] if entry["name"] not in generated), None)
 
 
@@ -64,6 +112,8 @@ def recursive_exemplar(entries):
 
 
 def read_served_document(raw, expected_sha256=None):
+    if raw.startswith(b'\x1f\x8b'):
+        raw = gzip.decompress(raw)
     payload=json.loads(raw)
     if not isinstance(payload,dict):
         raise ValueError('Expected a served JSON object')
@@ -77,20 +127,109 @@ def species_name(catalog, name):
     return entry.get("display_name") or name.replace("-", " ").title()
 
 
-def select_gallery(page, catalog, entry):
-    page.click(f'[data-species="{entry["species"]}"]')
-    page.click(f'[data-method="{entry["method"]}"]')
+def open_catalog(page):
+    panel = page.locator("#catalog-panel")
+    dialog_open = panel.evaluate("panel => panel instanceof HTMLDialogElement ? panel.open : null")
+    trigger = page.locator("#open-catalog")
+    if dialog_open is False or (dialog_open is None and trigger.is_visible() and panel.get_attribute("aria-modal") != "true"):
+        trigger.click()
+    return panel
+
+
+def select_catalog_species(page, name, *, search=None):
+    panel = open_catalog(page)
+    if search is not None:
+        panel.locator("#species-search").fill(search)
+    panel.locator(f'#species-list [data-species="{name}"]').click()
+    page.locator("dialog#catalog-panel:modal").wait_for(state="hidden")
+
+
+def select_tile(page, value, *, enter=False):
+    settings = page.locator("details#atlas-settings")
+    temporarily_open = settings.count() and settings.get_attribute("open") is None
+    summary = settings.locator("summary")
+    if temporarily_open:
+        summary.click()
+    try:
+        page.select_option("#tile-select", value)
+        if enter:
+            page.click("#enter-tile")
+    finally:
+        if temporarily_open and settings.get_attribute("open") is not None:
+            summary.click()
+
+
+def enter_child(page, value):
+    if page.locator("#tile-select").count():
+        select_tile(page, value, enter=True)
+    else:
+        page.click("#child-node")
+
+
+def use_manual_zoom(page):
+    control = page.locator("#auto-zoom")
+    default = control.count() > 0 and control.is_checked()
+    if default:
+        control.uncheck()
+    return default
+
+
+def selected_cell(page):
+    return page.evaluate("document.querySelector('#tile-select')?.value ?? window.__mosaicSelectedCell")
+
+
+def select_gallery(page, catalog, entry, *, no_method_controls=False):
+    select_catalog_species(page, entry["species"])
+    if not no_method_controls:
+        method = page.locator(f'[data-method="{entry["method"]}"]')
+        method.click()
     page.locator("#viewer-state").wait_for(state="hidden")
-    assert page.locator("#species-title").inner_text() == species_name(catalog, entry["species"])
-    assert page.locator(f'[data-method="{entry["method"]}"]').get_attribute("aria-pressed") == "true"
+    assert page.locator("#species-title").text_content() == species_name(catalog, entry["species"])
+    if no_method_controls:
+        assert_no_method_controls(page)
+    else:
+        assert method.get_attribute("aria-pressed") == "true"
     assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
+
+
+def check_pair(page, url, catalog, entry, report, *, mobile=False, no_method_controls=False):
+    select_gallery(page, catalog, entry, no_method_controls=no_method_controls)
+    _, manifest = gallery_manifest(page, url, entry, report=report)
+    outer = manifest["nodes"][manifest["root_id"]]
+    children = [tile for tile in outer.get("tiles", []) if tile.get("child_id")]
+    legacy = page.locator("#tile-select").count() > 0
+    if legacy:
+        options = page.locator("#tile-select option").evaluate_all(
+            "items => items.filter(x => x.textContent.includes('expandable')).map(x => x.value)")
+        assert len(options) == len(children), f"Recursive tile selector mismatch: {entry}"
+    else:
+        assert f"· {len(children)} expandable" in page.locator("#node-summary").text_content(), entry
+    label = f'{entry["species"]}/{entry["method"]}'
+    if mobile:
+        label = f"mobile {label}"
+    if children:
+        tile = children[0]
+        enter_child(page, f'{tile["row"]}:{tile["col"]}')
+        page.locator("#viewer-state").wait_for(state="hidden")
+        assert page.locator("#depth-label").inner_text() == "DEPTH 1"
+        page.click("#parent-node")
+        page.locator("#viewer-state").wait_for(state="hidden")
+        assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
+        report["checks"].append(f"{label}: root, child, parent")
+    else:
+        assert page.locator("#enter-tile" if legacy else "#child-node").is_disabled()
+        report["checks"].append(f"{label}: root, no recursive child declared")
+    return bool(children)
 
 
 def gallery_manifest(page, base_url, entry, *, report=None):
     manifest_url = urljoin(base_url.rstrip("/") + "/data/catalog.json", entry["manifest"])
     response = page.request.get(manifest_url)
     assert response.ok, f"Manifest unavailable: {manifest_url}"
-    manifest,digest = read_served_document(response.body(),report.get('release_sha256') if report is not None else None)
+    expected_release = report.get("release_sha256") if report is not None and entry["method"] in METHODS else None
+    manifest, digest = read_served_document(response.body(), expected_release)
+    if "manifest_sha256" in entry:
+        assert digest == entry["manifest_sha256"], "Served manifest differs from its catalog entry"
     assert (manifest["species"], manifest["method"]) == (entry["species"], entry["method"])
     if report is not None:
         key=f'{entry["species"]}/{entry["method"]}'
@@ -137,11 +276,11 @@ def check_native_tile_detail(page, base_url, entry, report):
     page.click("#fit-view")
 
 
-def check_keyboard_recursion(page, report):
-    options = page.locator("#tile-select option").evaluate_all(
-        "items => items.filter(x => x.textContent.includes('expandable')).map(x => x.value)")
-    assert options, "No recursive tile for keyboard navigation"
-    page.select_option("#tile-select", options[0])
+def check_keyboard_recursion(page, base_url, entry, report):
+    manifest_url, manifest = gallery_manifest(page, base_url, entry, report=report)
+    root = manifest["nodes"][manifest["root_id"]]
+    tile = next(tile for tile in root["tiles"] if tile.get("child_id"))
+    pick_tile(page, root, tile, urljoin(manifest_url, root["preview"]))
     page.locator("#artwork").focus()
     page.keyboard.press("Enter")
     page.wait_for_function("document.getElementById('depth-label').textContent === 'DEPTH 1'")
@@ -165,14 +304,32 @@ def painted_canvas_view(page, preview_url):
     return result
 
 
-def double_click_tile(page, node, tile, preview_url):
-    page.locator("#artwork").scroll_into_view_if_needed()
-    view = painted_canvas_view(page, preview_url)
+def canvas_tile_center(view, node, tile):
     x = view["x"] + (tile["col"] + 0.5) * node["width"] / node["grid"] * view["scale"]
     y = view["y"] + (tile["row"] + 0.5) * node["height"] / node["grid"] * view["scale"]
-    assert 0 < x < view["width"] and 0 < y < view["height"], "Chosen double-click tile is outside the viewport"
-    page.mouse.dblclick(view["left"] + x, view["top"] + y)
+    return x, y
+
+
+def click_canvas_tile(page, node, tile, view, *, double_click=False):
+    box = page.locator("#artwork").bounding_box()
+    x, y = canvas_tile_center(view, node, tile)
+    assert 0 < x < box["width"] and 0 < y < box["height"], "Chosen tile is outside the viewport"
+    click = page.mouse.dblclick if double_click else page.mouse.click
+    click(box["x"] + x, box["y"] + y)
     return {"row": tile["row"], "col": tile["col"], "canvas_point": {"x": x, "y": y}}
+
+
+def pick_tile(page, node, tile, preview_url):
+    if page.locator("#tile-select").count():
+        select_tile(page, f'{tile["row"]}:{tile["col"]}')
+    else:
+        click_canvas_tile(page, node, tile, painted_canvas_view(page, preview_url))
+        assert selected_cell(page) == f'{tile["row"]}:{tile["col"]}'
+
+
+def double_click_tile(page, node, tile, preview_url):
+    page.locator("#artwork").scroll_into_view_if_needed()
+    return click_canvas_tile(page, node, tile, painted_canvas_view(page, preview_url), double_click=True)
 
 
 def assert_fitted_image(view, width, height, *, row=0, col=0):
@@ -191,13 +348,13 @@ def assert_fitted_image(view, width, height, *, row=0, col=0):
 def canvas_interaction_snapshot(page):
     snapshot = page.evaluate("""() => {
       const canvas = document.getElementById('artwork'), matrix = canvas.getContext('2d').getTransform();
-      return { selection: document.getElementById('tile-select').value,
-               depth: document.getElementById('depth-label').textContent,
+      return { depth: document.getElementById('depth-label').textContent,
                loading: !document.getElementById('viewer-state').hidden,
                transform: [matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f],
                backing_width: canvas.width, backing_height: canvas.height,
                canvas_data_url: canvas.toDataURL('image/png') };
     }""")
+    snapshot["selection"] = selected_cell(page)
     raw = snapshot.pop("canvas_data_url")
     snapshot["canvas_data_url_sha256"] = hashlib.sha256(raw.encode()).hexdigest()
     return snapshot
@@ -211,7 +368,7 @@ def check_double_click_suppression(page, base_url, catalog, entry, report):
     other = next(tile for tile in root["tiles"] if not tile.get("child_id"))
     preview_url = urljoin(manifest_url, root["preview"])
     page.click("#fit-view")
-    page.select_option("#tile-select", f'{other["row"]}:{other["col"]}')
+    pick_tile(page, root, other, preview_url)
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     before_view = painted_canvas_view(page, preview_url)
     before_state = canvas_interaction_snapshot(page)
@@ -244,7 +401,7 @@ def check_double_click_suppression(page, base_url, catalog, entry, report):
         held.append(route)
     page.route(preview_url, hold)
     try:
-        page.click(f'[data-species="{entry["species"]}"]')
+        select_catalog_species(page, entry["species"])
         for _ in range(40):
             if held:
                 break
@@ -283,7 +440,7 @@ def check_double_click_navigation(page, base_url, entry, report):
     # Leave a different selection behind: pointer hit testing must choose the
     # double-clicked tile, rather than entering whichever tile was selected.
     other = next(tile for tile in root["tiles"] if not tile.get("child_id"))
-    page.select_option("#tile-select", f'{other["row"]}:{other["col"]}')
+    pick_tile(page, root, other, root_preview)
     draws_before = page.evaluate("url => window.__mosaicPaintedImages[url]?.draws || 0", child_preview)
     entered_at = double_click_tile(page, root, parent_tile, root_preview)
     page.wait_for_function("document.getElementById('depth-label').textContent === 'DEPTH 1'")
@@ -302,17 +459,18 @@ def check_double_click_navigation(page, base_url, entry, report):
     leaf_fit = painted_canvas_view(page, child_preview)
     assert_fitted_image(leaf_fit, child["width"] / child["grid"], child["height"] / child["grid"],
                         row=leaf["row"], col=leaf["col"])
-    assert page.locator("#tile-select").input_value() == f'{leaf["row"]}:{leaf["col"]}'
+    assert selected_cell(page) == f'{leaf["row"]}:{leaf["col"]}'
     assert page.locator("#depth-label").inner_text() == "DEPTH 1"
 
     page.click("#fit-view")
-    page.click("#zoom-out")
+    page.locator("#artwork").hover()
+    page.mouse.wheel(0, 40)
     outside_view = painted_canvas_view(page, child_preview)
     assert outside_view["x"] > 5 and outside_view["y"] > 5, "Background check requires actual empty canvas"
     page.mouse.dblclick(outside_view["left"] + 5, outside_view["top"] + 5)
     background_fit = painted_canvas_view(page, child_preview)
     assert_fitted_image(background_fit, child["width"], child["height"])
-    assert page.locator("#tile-select").input_value() == ""
+    assert selected_cell(page) == ""
     assert page.locator("#depth-label").inner_text() == "DEPTH 1"
 
     page.click("#parent-node")
@@ -338,9 +496,9 @@ def check_double_click_navigation(page, base_url, entry, report):
     report["checks"].append("actual double-click enters and auto-fits a child, fits clicked leaf pictures, and fits the whole mosaic on empty canvas")
 
 
-def check_stale_image(page, base_url, catalog, slow_entry, other_entry, report):
+def check_stale_image(page, base_url, catalog, slow_entry, other_entry, report, *, no_method_controls=False):
     """Hold a real preview, change selection, then release the old response."""
-    select_gallery(page, catalog, slow_entry)
+    select_gallery(page, catalog, slow_entry, no_method_controls=no_method_controls)
     manifest_url, manifest = gallery_manifest(page, base_url, slow_entry,report=report)
     preview_url = urljoin(manifest_url, manifest["nodes"][manifest["root_id"]]["preview"])
     response = page.request.get(preview_url)
@@ -356,24 +514,67 @@ def check_stale_image(page, base_url, catalog, slow_entry, other_entry, report):
     try:
         page.evaluate("url => { window.__mosaicLoadedImages[url] = false; }", preview_url)
         # This species click reloads the active root while retaining its method.
-        page.click(f'[data-species="{slow_entry["species"]}"]')
+        select_catalog_species(page, slow_entry["species"])
         for _ in range(40):
             if delayed:
                 break
             page.wait_for_timeout(50)
         assert delayed, "The browser did not request the delayed real preview"
         page.evaluate("window.__mosaicPaintedImages = Object.create(null)")
-        select_gallery(page, catalog, other_entry)
+        select_gallery(page, catalog, other_entry, no_method_controls=no_method_controls)
         for route in delayed:
             route.fulfill(status=200, content_type=mime, body=payload)
         page.wait_for_function("url => window.__mosaicLoadedImages[url] === true", arg=preview_url, timeout=10_000)
         assert not page.evaluate("url => !!window.__mosaicPaintedImages[url]", preview_url), "A stale preview replaced the new selection"
-        assert page.locator("#species-title").inner_text() == species_name(catalog, other_entry["species"])
-        assert page.locator(f'[data-method="{other_entry["method"]}"]').get_attribute("aria-pressed") == "true"
+        assert page.locator("#species-title").text_content() == species_name(catalog, other_entry["species"])
+        if not no_method_controls:
+            assert page.locator(f'[data-method="{other_entry["method"]}"]').get_attribute("aria-pressed") == "true"
         assert page.locator("#viewer-state").is_hidden()
         report["checks"].append("delayed real preview cannot paint over a newer gallery selection")
     finally:
         page.unroute(preview_url, hold)
+
+
+def check_kanto_index(page, catalog, report, *, require_complete=False):
+    kanto = [entry for entry in catalog["species"] if 1 <= entry["id"] <= 151]
+    if require_complete:
+        assert {entry["id"] for entry in kanto} == set(range(1, 152)), "The catalog must contain all 151 Kanto records"
+    names = {entry["name"] for entry in kanto}
+    available = generated_species({
+        **catalog,
+        "gallery": [entry for entry in catalog["gallery"] if entry["species"] in names],
+    }) & names
+    panel = open_catalog(page)
+    filter_toggle = panel.locator("#available-only")
+    default_filter = filter_toggle.is_checked()
+    filter_toggle.uncheck()
+    status = panel.locator("#species-list [data-species]").evaluate_all(
+        "rows => Object.fromEntries(rows.map(row => [row.dataset.species, !row.disabled]))")
+    assert status.keys() == names, f"Pokédex index scope differs from Gen I: {sorted(status.keys() ^ names)}"
+    assert {name for name, enabled in status.items() if enabled} == available, "Generated availability does not match the catalog"
+    inactive = next((entry for entry in kanto if entry["name"] not in available), None)
+    if inactive:
+        page.fill("#species-search", inactive["name"])
+        row = panel.locator(f'#species-list [data-species="{inactive["name"]}"]')
+        assert row.is_visible() and row.is_disabled()
+        assert row.locator(".species-availability").text_content() == "Not generated"
+        selected = page.locator("#species-title").inner_text()
+        row.scroll_into_view_if_needed()
+        box = row.bounding_box()
+        center = (box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        assert row.evaluate("(element, point) => element.contains(document.elementFromPoint(...point))", center)
+        page.mouse.click(*center)
+        assert page.locator("#species-title").inner_text() == selected
+        assert panel.evaluate("panel => panel instanceof HTMLDialogElement ? panel.matches(':modal') : panel.getAttribute('aria-modal') === 'true'")
+        filter_toggle.check()
+        assert not row.count(), "Generated-only search still shows inactive records"
+        page.fill("#species-search", "")
+    filter_toggle.set_checked(default_filter)
+    page.click("#close-catalog")
+    report["kanto_index"] = {
+        "indexed": len(names), "active": len(available), "inactive": len(names - available),
+    }
+    report["checks"].append("mobile Kanto index, searchable inactive records, and generated-only filter")
 
 
 def main():
@@ -384,6 +585,9 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("runs/browser"))
     parser.add_argument("--require-six", action="store_true", help="Legacy check for exactly six gallery entries")
     parser.add_argument("--expected-pairs", type=Path, help="Release JSON containing species and methods lists")
+    parser.add_argument("--all-mobile-pairs", action="store_true", help="Check each gallery pair in the mobile catalog too")
+    parser.add_argument("--require-kanto-index", action="store_true", help="Require all 151 Gen I entries in the index")
+    parser.add_argument("--no-method-controls", action="store_true", help="Require a PhotoQuilt-only catalog and no method controls")
     args = parser.parse_args()
     profile = json.loads(args.expected_pairs.read_text()) if args.expected_pairs else None
     required = expected_pairs(profile) if profile is not None else []
@@ -397,8 +601,10 @@ def main():
         browser = p.chromium.launch(headless=True, args=["--no-sandbox"])
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         page.set_default_timeout(15_000)
+        page.add_init_script(CANVAS_SELECTION_PROBE)
         # Successful drawImage calls prove actual decoding and canvas painting.
         page.add_init_script("""(() => {
+          if (window !== window.top) return;
           window.__mosaicPaintedImages = Object.create(null);
           window.__mosaicLoadedImages = Object.create(null);
           window.__mosaicPointerEvents = [];
@@ -424,7 +630,7 @@ def main():
           CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
             const result = original.call(this, source, ...args);
             if (source instanceof HTMLImageElement && source.complete && source.naturalWidth > 0) {
-              const url = source.currentSrc || source.src;
+              const url = source.dataset.mosaicSource || source.currentSrc || source.src;
               const old = window.__mosaicPaintedImages[url];
               window.__mosaicPaintedImages[url] = {
                 width: source.naturalWidth, height: source.naturalHeight,
@@ -444,74 +650,62 @@ def main():
         report['served_catalog']={'url':args.url.rstrip('/')+'/data/catalog.json','sha256':catalog_digest,
                                   'release_sha256':catalog.get('release_sha256')}
         entries = gallery_entries(catalog, required, require_six=args.require_six)
+        if args.no_method_controls:
+            validate_photoquilt_only_catalog(catalog)
         report["tested_pairs"] = [{"species": entry["species"], "method": entry["method"]} for entry in entries]
         page.goto(args.url, wait_until="networkidle")
         page.locator("#viewer-state").wait_for(state="hidden")
-        initial = page.locator('[data-species][aria-current="true"]').get_attribute("data-species")
+        if args.no_method_controls:
+            assert_no_method_controls(page)
+            report["method_controls_present"] = False
+        initial = page.locator('#species-list [data-species][aria-current="true"]').get_attribute("data-species")
         assert initial in {entry["species"] for entry in entries}
         report["checks"].append(f"initial generated {initial} opens")
         recursive = []
         for entry in entries:
-            select_gallery(page, catalog, entry)
-            _, manifest = gallery_manifest(page, args.url, entry,report=report)
-            outer = manifest["nodes"][manifest["root_id"]]
-            children = [tile for tile in outer.get("tiles", []) if tile.get("child_id")]
-            options = page.locator("#tile-select option").evaluate_all(
-                "items => items.filter(x => x.textContent.includes('expandable')).map(x => x.value)")
-            assert len(options) == len(children), f"Recursive tile selector mismatch: {entry}"
-            label = f'{entry["species"]}/{entry["method"]}'
-            if children:
+            if check_pair(page, args.url, catalog, entry, report, no_method_controls=args.no_method_controls):
                 recursive.append(entry)
-                page.select_option("#tile-select", options[0])
-                page.click("#enter-tile")
-                page.locator("#viewer-state").wait_for(state="hidden")
-                assert page.locator("#depth-label").inner_text() == "DEPTH 1"
-                page.click("#parent-node")
-                page.locator("#viewer-state").wait_for(state="hidden")
-                assert page.locator("#depth-label").inner_text() == "ROOT VIEW"
-                report["checks"].append(f"{label}: root, child, parent")
-            else:
-                assert page.locator("#enter-tile").is_disabled()
-                report["checks"].append(f"{label}: root, no recursive child declared")
         exemplar = recursive_exemplar(recursive)
         if exemplar:
-            select_gallery(page, catalog, exemplar)
+            default_auto = use_manual_zoom(page)
+            select_gallery(page, catalog, exemplar, no_method_controls=args.no_method_controls)
             before = page.locator("#zoom-level").inner_text()
             page.click("#zoom-in")
             assert page.locator("#zoom-level").inner_text() != before
             page.click("#fit-view")
             check_native_tile_detail(page, args.url, exemplar, report)
-            check_keyboard_recursion(page, report)
+            check_keyboard_recursion(page, args.url, exemplar, report)
             check_double_click_suppression(page, args.url, catalog, exemplar, report)
             check_double_click_navigation(page, args.url, exemplar, report)
+            if default_auto:
+                page.check("#auto-zoom")
             report["checks"].append("zoom and fit")
         else:
             exemplar = entries[0]
-            select_gallery(page, catalog, exemplar)
+            select_gallery(page, catalog, exemplar, no_method_controls=args.no_method_controls)
             report["skipped_checks"].append("recursive keyboard/native exemplar: no recursive root in catalog")
         alternate = next((entry for entry in entries if entry["species"] != exemplar["species"]),
                          next((entry for entry in entries if entry != exemplar), None))
         if alternate:
-            check_stale_image(page, args.url, catalog, exemplar, alternate, report)
-            select_gallery(page, catalog, exemplar)
+            check_stale_image(page, args.url, catalog, exemplar, alternate, report,
+                              no_method_controls=args.no_method_controls)
+            select_gallery(page, catalog, exemplar, no_method_controls=args.no_method_controls)
         else:
             report["skipped_checks"].append("stale image race: only one gallery entry")
         page.screenshot(path=str(args.output / "desktop.png"), full_page=True)
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(150)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        if args.no_method_controls:
+            assert_no_method_controls(page)
+        if args.all_mobile_pairs:
+            report["tested_mobile_pairs"] = []
+            for entry in entries:
+                check_pair(page, args.url, catalog, entry, report, mobile=True,
+                           no_method_controls=args.no_method_controls)
+                report["tested_mobile_pairs"].append({"species": entry["species"], "method": entry["method"]})
         page.screenshot(path=str(args.output / "mobile.png"), full_page=True)
-        missing = unavailable_species(catalog)
-        if missing:
-            page.click("#open-catalog")
-            page.fill("#species-search", missing["name"])
-            page.click(f'[data-species="{missing["name"]}"]')
-            page.locator("#viewer-state").wait_for(state="visible")
-            assert page.locator("#species-title").inner_text() == species_name(catalog, missing["name"])
-            report["checks"].append(f'mobile catalog, no overflow, unavailable species ({missing["name"]})')
-        else:
-            report["checks"].append("mobile layout has no horizontal overflow")
-            report["skipped_checks"].append("unavailable species: every catalog species has generated assets")
+        check_kanto_index(page, catalog, report, require_complete=args.require_kanto_index)
         assert not report["page_errors"], report["page_errors"]
         browser.close()
     (args.output / "report.json").write_text(json.dumps(report, indent=2) + "\n")

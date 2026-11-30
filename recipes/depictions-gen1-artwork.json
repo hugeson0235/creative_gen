@@ -1,0 +1,20 @@
+{
+  "data_revision": "de6760be38b60a3024f1d9054330ff265f0dc619",
+  "data_sha256": {
+    "pokemon.csv": "eb8a7f59134bf3763a0f3072a7794cb097413e6f6027c380a92dd8d63082ab80",
+    "pokemon_species.csv": "e66e2eeb25fd3836b0ebab6bf87bbf01960aa3c0555e2bac495fa8393c5e0c45",
+    "pokemon_species_names.csv": "dccdc3dfaae50ab69802b97eeeb7418d5aadf00664366d0c91f73c02345850ce",
+    "pokemon_types.csv": "f1fc4bfd657a034ea3bf6972423b10276424aa068577b304a78a08996425ba05",
+    "type_names.csv": "bb92d0439a08b7dae00909a8db6d1af27422959f13f6c5e9ae065b99730cf863"
+  },
+  "schema_version": 1,
+  "scope": "gen1-two-or-three-stage",
+  "sprites_license_sha256": "552687c669af07559413189ef237b023bd1e37de65639aaacfe299c6c685a70b",
+  "sprites_revision": "c0542f7c51215d9672439012838c99f520596cbd",
+  "sprites_root_trees": {
+    "dream-world": "bd3d1d7899a18803b16fbe2b14eb7a7c752e550c",
+    "home": "d609294f35b037e289a98d2511d88dced28578dd",
+    "official-artwork": "a8a8f6e6e36c83ca4538b5a95257ead5d02a7a8f"
+  },
+  "variants_per_depiction": 3
+}

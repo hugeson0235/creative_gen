@@ -1,0 +1,604 @@
+{
+  "catalog": "recipes/gen1-photoquilt-catalog.json",
+  "catalog_sha256": "c84e743785f81122f2f09d6307902aafaef2e234fd8b988b48bcf535cc43f1f8",
+  "dataset_metadata_sha256": "a2f0751603861c3623f5ae934a579e7a2d830d8d07b87731e507ef9c81260625",
+  "paths": {
+    "alakazam": [
+      "abra",
+      "kadabra",
+      "alakazam"
+    ],
+    "arbok": [
+      "ekans",
+      "arbok"
+    ],
+    "arcanine": [
+      "growlithe",
+      "arcanine"
+    ],
+    "beedrill": [
+      "weedle",
+      "kakuna",
+      "beedrill"
+    ],
+    "blastoise": [
+      "squirtle",
+      "wartortle",
+      "blastoise"
+    ],
+    "butterfree": [
+      "caterpie",
+      "metapod",
+      "butterfree"
+    ],
+    "charizard": [
+      "charmander",
+      "charmeleon",
+      "charizard"
+    ],
+    "clefable": [
+      "clefairy",
+      "clefable"
+    ],
+    "cloyster": [
+      "shellder",
+      "cloyster"
+    ],
+    "dewgong": [
+      "seel",
+      "dewgong"
+    ],
+    "dodrio": [
+      "doduo",
+      "dodrio"
+    ],
+    "dragonite": [
+      "dratini",
+      "dragonair",
+      "dragonite"
+    ],
+    "dugtrio": [
+      "diglett",
+      "dugtrio"
+    ],
+    "electrode": [
+      "voltorb",
+      "electrode"
+    ],
+    "exeggutor": [
+      "exeggcute",
+      "exeggutor"
+    ],
+    "fearow": [
+      "spearow",
+      "fearow"
+    ],
+    "flareon": [
+      "eevee",
+      "flareon"
+    ],
+    "gengar": [
+      "gastly",
+      "haunter",
+      "gengar"
+    ],
+    "golbat": [
+      "zubat",
+      "golbat"
+    ],
+    "golduck": [
+      "psyduck",
+      "golduck"
+    ],
+    "golem": [
+      "geodude",
+      "graveler",
+      "golem"
+    ],
+    "gyarados": [
+      "magikarp",
+      "gyarados"
+    ],
+    "hypno": [
+      "drowzee",
+      "hypno"
+    ],
+    "jolteon": [
+      "eevee",
+      "jolteon"
+    ],
+    "kabutops": [
+      "kabuto",
+      "kabutops"
+    ],
+    "kingler": [
+      "krabby",
+      "kingler"
+    ],
+    "machamp": [
+      "machop",
+      "machoke",
+      "machamp"
+    ],
+    "magneton": [
+      "magnemite",
+      "magneton"
+    ],
+    "marowak": [
+      "cubone",
+      "marowak"
+    ],
+    "muk": [
+      "grimer",
+      "muk"
+    ],
+    "nidoking": [
+      "nidoran-m",
+      "nidorino",
+      "nidoking"
+    ],
+    "nidoqueen": [
+      "nidoran-f",
+      "nidorina",
+      "nidoqueen"
+    ],
+    "ninetales": [
+      "vulpix",
+      "ninetales"
+    ],
+    "omastar": [
+      "omanyte",
+      "omastar"
+    ],
+    "parasect": [
+      "paras",
+      "parasect"
+    ],
+    "persian": [
+      "meowth",
+      "persian"
+    ],
+    "pidgeot": [
+      "pidgey",
+      "pidgeotto",
+      "pidgeot"
+    ],
+    "poliwrath": [
+      "poliwag",
+      "poliwhirl",
+      "poliwrath"
+    ],
+    "primeape": [
+      "mankey",
+      "primeape"
+    ],
+    "raichu": [
+      "pikachu",
+      "raichu"
+    ],
+    "rapidash": [
+      "ponyta",
+      "rapidash"
+    ],
+    "raticate": [
+      "rattata",
+      "raticate"
+    ],
+    "rhydon": [
+      "rhyhorn",
+      "rhydon"
+    ],
+    "sandslash": [
+      "sandshrew",
+      "sandslash"
+    ],
+    "seadra": [
+      "horsea",
+      "seadra"
+    ],
+    "seaking": [
+      "goldeen",
+      "seaking"
+    ],
+    "slowbro": [
+      "slowpoke",
+      "slowbro"
+    ],
+    "starmie": [
+      "staryu",
+      "starmie"
+    ],
+    "tentacruel": [
+      "tentacool",
+      "tentacruel"
+    ],
+    "vaporeon": [
+      "eevee",
+      "vaporeon"
+    ],
+    "venomoth": [
+      "venonat",
+      "venomoth"
+    ],
+    "venusaur": [
+      "bulbasaur",
+      "ivysaur",
+      "venusaur"
+    ],
+    "victreebel": [
+      "bellsprout",
+      "weepinbell",
+      "victreebel"
+    ],
+    "vileplume": [
+      "oddish",
+      "gloom",
+      "vileplume"
+    ],
+    "weezing": [
+      "koffing",
+      "weezing"
+    ],
+    "wigglytuff": [
+      "jigglypuff",
+      "wigglytuff"
+    ]
+  },
+  "profile": "gen1-photoquilt-100k",
+  "prompts": {
+    "alakazam": {
+      "species": {
+        "abra": "Full body abra, Pokemon, a small yellow creature with closed eyes, pointed ears, brown shoulder pads and a long tail, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "alakazam": "Full body alakazam, Pokemon, a yellow creature with a long mustache, brown torso and two silver spoons, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "kadabra": "Full body kadabra, Pokemon, a yellow creature with a long mustache, forehead star, brown torso and one silver spoon, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+      }
+    },
+    "arbok": {
+      "species": {
+        "arbok": "Full body arbok, Pokemon, a purple cobra with a broad hood bearing an orange-and-black face pattern, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "ekans": "Full body ekans, Pokemon, a coiled purple snake with a yellow neck band and yellow tail rattle, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "arcanine": {
+      "species": {
+        "arcanine": "Full body arcanine, Pokemon, a large orange canine with black stripes, a thick cream mane and flowing pale tail, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "growlithe": "Full body growlithe, Pokemon, an orange puppy with black stripes, a cream muzzle and a fluffy pale mane, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "beedrill": {
+      "species": {
+        "beedrill": "Full body beedrill, Pokemon, a yellow and black striped bee with white wings and two long silver arm stingers, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "kakuna": "Full body kakuna, Pokemon, a yellow pointed cocoon with dark triangular eyes, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "weedle": "Full body weedle, Pokemon, a tan segmented caterpillar with a pink nose and white head horn, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      }
+    },
+    "blastoise": {
+      "species": {
+        "blastoise": "Full body blastoise, Pokemon, a bulky blue turtle with a brown shell, cream belly and two silver water cannons above its shoulders, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "squirtle": "Full body squirtle, Pokemon, a small blue turtle with a brown shell, cream belly and curled tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "wartortle": "Full body wartortle, Pokemon, a blue turtle with a brown shell, feathery ears and a fluffy white tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+      }
+    },
+    "butterfree": {
+      "species": {
+        "butterfree": "Full body butterfree, Pokemon, a purple butterfly with large black-veined white wings and red eyes, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "caterpie": "Full body caterpie, Pokemon, a green caterpillar with a red antenna, yellow rings and large eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "metapod": "Full body metapod, Pokemon, a green angular crescent-shaped cocoon with two eyes, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      }
+    },
+    "charizard": {
+      "species": {
+        "charizard": "Full body charizard, Pokemon, an orange dragon with two large green-webbed wings, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration",
+        "charmander": "Full body charmander, Pokemon, a small orange lizard with a rounded head, cream belly and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration",
+        "charmeleon": "Full body charmeleon, Pokemon, a red bipedal lizard with one pointed head crest, cream belly, small clawed arms and flaming tail, in a desert trail, ochre rocks, sandy earth, sparse shrubs and distant mountains, natural colors, detailed illustration"
+      }
+    },
+    "clefable": {
+      "species": {
+        "clefable": "Full body clefable, Pokemon, an upright pink fairy with tall pointed ears, curled forelock and broad pink wings, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "clefairy": "Full body clefairy, Pokemon, a small pink fairy with a curled forelock, pointed ears and tiny wings, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "cloyster": {
+      "species": {
+        "cloyster": "Full body cloyster, Pokemon, a spiny purple bivalve with nested shells and a black round face inside, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "shellder": "Full body shellder, Pokemon, a purple bivalve with a dark face, round eyes and a pink protruding tongue, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "dewgong": {
+      "species": {
+        "dewgong": "Full body dewgong, Pokemon, a sleek white sea animal with a pointed forehead horn, broad flippers and flowing tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "seel": "Full body seel, Pokemon, a white seal with a short forehead horn, flippers and a split tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "dodrio": {
+      "species": {
+        "dodrio": "Full body dodrio, Pokemon, a brown flightless bird with three crested heads, long legs and red tail feathers, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "doduo": "Full body doduo, Pokemon, a brown flightless bird with two heads, two long necks and two long legs, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "dragonite": {
+      "species": {
+        "dragonair": "Full body dragonair, Pokemon, a long blue serpentine dragon with a white belly, white ear wings and blue neck and tail beads, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "dragonite": "Full body dragonite, Pokemon, a stout orange dragon with legs, antennae, a cream belly and two small green wings, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "dratini": "Full body dratini, Pokemon, a small blue serpentine dragon with a white belly and white ear fins, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration"
+      }
+    },
+    "dugtrio": {
+      "species": {
+        "diglett": "Full body diglett, Pokemon, a small brown oval head with a pink nose poking from a mound of soil, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "dugtrio": "Full body dugtrio, Pokemon, three brown oval heads with pink noses rising together from a single mound, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "electrode": {
+      "species": {
+        "electrode": "Full body electrode, Pokemon, a smooth grinning sphere with a white upper half and bright red lower half, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "voltorb": "Full body voltorb, Pokemon, a smooth sphere with a red upper half, white lower half and narrow eyes, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "exeggutor": {
+      "species": {
+        "exeggcute": "Full body exeggcute, Pokemon, six pink egg-shaped seeds with expressive faces, some with cracked shells, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "exeggutor": "Full body exeggutor, Pokemon, a walking palm tree with green fronds and three round yellow coconut faces, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "fearow": {
+      "species": {
+        "fearow": "Full body fearow, Pokemon, a lanky brown bird with a long pointed beak, broad wings and a red crest, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "spearow": "Full body spearow, Pokemon, a small brown bird with a pointed beak, red wings and a pale striped chest, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "flareon": {
+      "species": {
+        "eevee": "Full body eevee, Pokemon, a small brown foxlike creature with long ears, a cream neck ruff and bushy cream-tipped tail, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "flareon": "Full body flareon, Pokemon, an orange quadruped with a cream crest, thick cream mane and large fluffy tail, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "gengar": {
+      "species": {
+        "gastly": "Full body gastly, Pokemon, a floating black round head with large eyes and fangs surrounded by purple gas, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration",
+        "gengar": "Full body gengar, Pokemon, a round purple ghost with short limbs, a spiky back, red eyes and a wide grin, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "haunter": "Full body haunter, Pokemon, a floating purple ghost with a triangular head and two detached clawed hands, in ancient stone ruins, mossy masonry, textured paths and trees in soft twilight, natural colors, detailed illustration"
+      }
+    },
+    "golbat": {
+      "species": {
+        "golbat": "Full body golbat, Pokemon, a large blue bat with purple wings and a huge open mouth lined with four fangs, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "zubat": "Full body zubat, Pokemon, a small blue eyeless bat with pointed ears, purple wing membranes and exposed fangs, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "golduck": {
+      "species": {
+        "golduck": "Full body golduck, Pokemon, a blue ducklike swimmer with webbed claws, a sharp bill and a red forehead jewel, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "psyduck": "Full body psyduck, Pokemon, a yellow duck with a wide cream bill, blank eyes and three dark head hairs, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "golem": {
+      "species": {
+        "geodude": "Full body geodude, Pokemon, a floating gray stone with a face and two muscular arms with clenched fists, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "golem": "Full body golem, Pokemon, a heavy round creature with layered brown rock armor, short limbs and a reptilian head, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "graveler": "Full body graveler, Pokemon, a rounded craggy gray rock creature with four arms and two short legs, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "gyarados": {
+      "species": {
+        "gyarados": "Full body gyarados, Pokemon, a long blue sea serpent with a cream belly, wide fanged mouth and blue forehead crest, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "magikarp": "Full body magikarp, Pokemon, an orange carp with a yellow crownlike dorsal fin, long whiskers and white side fins, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "hypno": {
+      "species": {
+        "drowzee": "Full body drowzee, Pokemon, a yellow tapir-like humanoid with a drooping trunk and brown lower body, in ancient white stone columns among yellow wildflowers beneath a clear blue sky, natural colors, detailed illustration",
+        "hypno": "Full body hypno, Pokemon, a yellow humanoid with pointed ears and a white neck ruff carrying a small pendulum, in ancient white stone columns among yellow wildflowers beneath a clear blue sky, natural colors, detailed illustration"
+      }
+    },
+    "jolteon": {
+      "species": {
+        "eevee": "Full body eevee, Pokemon, a small brown foxlike creature with long ears, a cream neck ruff and bushy cream-tipped tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "jolteon": "Full body jolteon, Pokemon, a yellow quadruped with pointed ears, spiky fur and a white spiked neck ruff, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "kabutops": {
+      "species": {
+        "kabuto": "Full body kabuto, Pokemon, a low domed brown fossil creature with dark underside, small legs and red eyes, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "kabutops": "Full body kabutops, Pokemon, an upright brown fossil creature with a pointed flat head and two blade-shaped arms, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "kingler": {
+      "species": {
+        "kingler": "Full body kingler, Pokemon, a red crustacean with a spiny head, cream underparts and one huge orange pincer, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "krabby": "Full body krabby, Pokemon, a small red-orange crab with a cream underside and two raised pincers, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "machamp": {
+      "species": {
+        "machamp": "Full body machamp, Pokemon, a muscular gray humanoid with four arms, three head ridges and a golden-buckled belt, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "machoke": "Full body machoke, Pokemon, a muscular gray humanoid with red arm markings and a dark belt around its waist, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "machop": "Full body machop, Pokemon, a small muscular blue-gray humanoid with three ridges on its head and red eyes, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "magneton": {
+      "species": {
+        "magnemite": "Full body magnemite, Pokemon, a floating silver sphere with one eye, two horseshoe magnets and screw fittings, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "magneton": "Full body magneton, Pokemon, a cluster of three connected one-eyed metal spheres with red-and-blue horseshoe magnets, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "marowak": {
+      "species": {
+        "cubone": "Full body cubone, Pokemon, a small brown biped wearing a white skull and carrying a short bone club, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "marowak": "Full body marowak, Pokemon, a sturdy brown biped with an angular white skull, cream belly and a long bone club, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "muk": {
+      "species": {
+        "grimer": "Full body grimer, Pokemon, a small purple mound of sludge with round eyes and two raised arms, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "muk": "Full body muk, Pokemon, a wide purple sludge creature with a sagging mouth and long arms melting into the ground, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "nidoking": {
+      "species": {
+        "nidoking": "Full body nidoking, Pokemon, a large upright purple creature with a long horn, back spikes, thick tail and plated chest, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "nidoran-m": "Full body nidoran-m, Pokemon, a small purple rabbitlike quadruped with oversized ears and a prominent forehead horn, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "nidorino": "Full body nidorino, Pokemon, a purple spiny quadruped with a long forehead horn, large ears and darker spots, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "nidoqueen": {
+      "species": {
+        "nidoqueen": "Full body nidoqueen, Pokemon, a large upright blue creature with a forehead horn, back spines and cream belly armor, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "nidoran-f": "Full body nidoran-f, Pokemon, a pale blue rabbitlike quadruped with large ears, dark spots and small back spines, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "nidorina": "Full body nidorina, Pokemon, a blue spiny creature with broad ears, dark spots and sturdy clawed limbs, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "ninetales": {
+      "species": {
+        "ninetales": "Full body ninetales, Pokemon, a pale golden fox with a pointed muzzle and nine long flowing tails, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "vulpix": "Full body vulpix, Pokemon, a small russet fox with a curled forelock and six curled orange tails, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "omastar": {
+      "species": {
+        "omanyte": "Full body omanyte, Pokemon, a small blue tentacled creature extending from a tan spiral shell, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "omastar": "Full body omastar, Pokemon, a blue tentacled creature with a spiny spiral shell and a round toothed beak, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "parasect": {
+      "species": {
+        "paras": "Full body paras, Pokemon, a small orange insect carrying two red yellow-spotted mushrooms on its back, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "parasect": "Full body parasect, Pokemon, an orange clawed insect under one giant red spotted mushroom with blank white eyes, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "persian": {
+      "species": {
+        "meowth": "Full body meowth, Pokemon, a small cream cat with a gold forehead coin, brown paws and a curled tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "persian": "Full body persian, Pokemon, a slim cream cat with a red forehead jewel, pointed ears and a long curled tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "pidgeot": {
+      "species": {
+        "pidgeot": "Full body pidgeot, Pokemon, a large brown bird with a cream chest and long flowing red and yellow crest, in a rocky coast, layered gray stones, blue sea foam and cloudy sky, natural colors, detailed illustration",
+        "pidgeotto": "Full body pidgeotto, Pokemon, a brown bird with a cream chest, red crest and red tail feathers, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration",
+        "pidgey": "Full body pidgey, Pokemon, a small brown bird with a cream chest and dark eye markings, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      }
+    },
+    "poliwrath": {
+      "species": {
+        "poliwag": "Full body poliwag, Pokemon, a small blue round tadpole with a white belly bearing a black spiral and a translucent tail, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "poliwhirl": "Full body poliwhirl, Pokemon, a blue round frog with a white spiral belly, large eyes and white glove hands, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration",
+        "poliwrath": "Full body poliwrath, Pokemon, a muscular blue frog with a white spiral belly, narrowed eyes and white fists, in a lake shore, rippling blue water, pebbles, reeds and distant green hills, natural colors, detailed illustration"
+      }
+    },
+    "primeape": {
+      "species": {
+        "mankey": "Full body mankey, Pokemon, a shaggy cream monkey with a pink piglike nose, brown paws and a long tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "primeape": "Full body primeape, Pokemon, a round shaggy cream monkey with a piglike nose, clenched brown fists and dark wrist bands, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "raichu": {
+      "species": {
+        "pikachu": "Full body pikachu, Pokemon, a yellow mouse with red cheeks, long black-tipped ears and a lightning-bolt tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "raichu": "Full body raichu, Pokemon, an orange mouse with yellow cheeks, brown feet and a long lightning-shaped tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "rapidash": {
+      "species": {
+        "ponyta": "Full body ponyta, Pokemon, a cream-colored foal with an orange flame mane and flaming tail, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "rapidash": "Full body rapidash, Pokemon, a tall cream unicorn with one horn and a long mane and tail of orange flames, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "raticate": {
+      "species": {
+        "raticate": "Full body raticate, Pokemon, a stocky brown rat with two prominent incisors, cream whiskers and a long bare tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "rattata": "Full body rattata, Pokemon, a small purple rat with large front teeth, cream belly and a long curled tail, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "rhydon": {
+      "species": {
+        "rhydon": "Full body rhydon, Pokemon, an upright gray rhinoceros with a drill-shaped horn, heavy rock plates and a long tail, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "rhyhorn": "Full body rhyhorn, Pokemon, a gray armored quadruped with a nose horn and jagged plates on its back, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "sandslash": {
+      "species": {
+        "sandshrew": "Full body sandshrew, Pokemon, a small yellow burrowing creature with brick-patterned armor and white belly, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration",
+        "sandslash": "Full body sandslash, Pokemon, a yellow burrowing creature with large claws and a back covered in brown quills, in a rocky Arizona desert with green cacti, dry shrubs and pale blue sky, natural colors, detailed illustration"
+      }
+    },
+    "seadra": {
+      "species": {
+        "horsea": "Full body horsea, Pokemon, a small blue seahorse with a tubular snout, cream belly and curled tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "seadra": "Full body seadra, Pokemon, a spiny blue seahorse with a tubular snout, broad fins and a tightly curled tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "seaking": {
+      "species": {
+        "goldeen": "Full body goldeen, Pokemon, a small white fish with orange patches, flowing fins and a pointed forehead horn, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "seaking": "Full body seaking, Pokemon, a large orange-and-white fish with black spots, broad pale fins and a forehead horn, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "slowbro": {
+      "species": {
+        "slowbro": "Full body slowbro, Pokemon, an upright pink creature with a cream striped belly and a toothed spiral shell on its tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "slowpoke": "Full body slowpoke, Pokemon, a pink quadruped with a cream muzzle, vacant eyes and a long thick tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "starmie": {
+      "species": {
+        "starmie": "Full body starmie, Pokemon, a purple sea star with ten layered rays and a faceted red jewel in a gold setting, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "staryu": "Full body staryu, Pokemon, a brown five-pointed sea star with a gold setting and one central red jewel, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "tentacruel": {
+      "species": {
+        "tentacool": "Full body tentacool, Pokemon, a small blue jellyfish with red domes and two long tentacles, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "tentacruel": "Full body tentacruel, Pokemon, a large blue jellyfish with two huge red domes and many long gray tentacles, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "vaporeon": {
+      "species": {
+        "eevee": "Full body eevee, Pokemon, a small brown foxlike creature with long ears, a cream neck ruff and bushy cream-tipped tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration",
+        "vaporeon": "Full body vaporeon, Pokemon, a sleek blue aquatic creature with finned ears, a white collar and a long fish tail, in a sandy lakeshore with rippling water, bare trees and a cloudy blue sky, natural colors, detailed illustration"
+      }
+    },
+    "venomoth": {
+      "species": {
+        "venomoth": "Full body venomoth, Pokemon, a pale lavender moth with broad veined wings, large eyes and a segmented body, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "venonat": "Full body venonat, Pokemon, a round shaggy purple insect with large red compound eyes and two thin antennae, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "venusaur": {
+      "species": {
+        "bulbasaur": "Full body bulbasaur, Pokemon, a small turquoise quadruped with dark patches and a green plant bulb on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "ivysaur": "Full body ivysaur, Pokemon, a blue-green quadruped with a closed pink flower bud and broad leaves on its back, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "venusaur": "Full body venusaur, Pokemon, a broad green quadruped with a fully open pink flower with pale spots and broad leaves on its back, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      }
+    },
+    "victreebel": {
+      "species": {
+        "bellsprout": "Full body bellsprout, Pokemon, a thin yellow bell-shaped flower with a pink mouth, green leaf arms and brown stem legs, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "victreebel": "Full body victreebel, Pokemon, a yellow pitcher plant with a wide pink mouth, sharp teeth, green leaves and a long vine, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "weepinbell": "Full body weepinbell, Pokemon, a yellow bell-shaped plant with a wide pink mouth, green leaf arms and a brown stem hook, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration"
+      }
+    },
+    "vileplume": {
+      "species": {
+        "gloom": "Full body gloom, Pokemon, a blue plant creature with drooping eyes, a red spotted flower bud and dripping drool, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "oddish": "Full body oddish, Pokemon, a round blue plant creature with red eyes, feet and five green leaves on its head, in a leafy forest clearing, textured earth, tree trunks and dappled sunlight, natural colors, detailed illustration",
+        "vileplume": "Full body vileplume, Pokemon, a blue plant creature under a huge red flower with five white-spotted petals, in an alpine meadow, flowers, green slopes, distant mountains and cloudy sky, natural colors, detailed illustration"
+      }
+    },
+    "weezing": {
+      "species": {
+        "koffing": "Full body koffing, Pokemon, a round floating purple creature with vents and a pale skull-and-crossbones marking, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration",
+        "weezing": "Full body weezing, Pokemon, two uneven connected purple spheres with protruding vents and a pale skull marking, in a shaded forest with tree trunks, dense green foliage and filtered daylight, natural colors, detailed illustration"
+      }
+    },
+    "wigglytuff": {
+      "species": {
+        "jigglypuff": "Full body jigglypuff, Pokemon, a round pink creature with large turquoise eyes, pointed ears and a curled forelock, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration",
+        "wigglytuff": "Full body wigglytuff, Pokemon, a plump pink creature with tall rabbit ears, turquoise eyes and a white belly, in open green fields with scattered trees and distant houses beneath a hazy blue sky, natural colors, detailed illustration"
+      }
+    }
+  },
+  "species_paths_sha256": "529b8499eb614873df93a699e6f1fc079451fc043b8fb86669a8115727bc76d4",
+  "targets": {}
+}

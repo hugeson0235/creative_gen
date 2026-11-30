@@ -35,6 +35,12 @@ class BrowserReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing expected'):
             gallery_entries(self.catalog, [('dragonite', 'guided')])
 
+    def test_comparison_method_can_cover_a_subset_of_the_release(self):
+        photoquilt = {'species': 'charizard', 'method': 'photoquilt', 'manifest': 'charizard/photoquilt/manifest.json'}
+        self.catalog['gallery'].append(photoquilt)
+        release = {'species': ['charizard', 'gengar'], 'methods': ['bootstrap', 'guided']}
+        self.assertIn(photoquilt, gallery_entries(self.catalog, expected_pairs(release)))
+
     def test_duplicate_gallery_pairs_and_unknown_species_are_rejected(self):
         self.catalog['gallery'].append(dict(self.catalog['gallery'][0]))
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
@@ -60,7 +66,9 @@ class BrowserReleaseTests(unittest.TestCase):
 
     def test_unavailable_species_is_chosen_from_actual_catalog(self):
         self.assertEqual(unavailable_species(self.catalog)['name'], 'eevee')
-        self.catalog['gallery'].append({'species': 'eevee', 'method': 'guided'})
+        self.catalog['generated_views'] = {
+            'eevee': {'guided': {'root_species': 'charizard', 'node_id': 'child'}}
+        }
         self.assertIsNone(unavailable_species(self.catalog))
 
     def test_recursive_exemplar_prefers_charizard_but_supports_other_species(self):

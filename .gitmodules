@@ -1,0 +1,3 @@
+[submodule "PhotoQuilt"]
+	path = PhotoQuilt
+	url = https://github.com/KooroshRH/PhotoQuilt.git
