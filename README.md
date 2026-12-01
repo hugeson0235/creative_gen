@@ -13,8 +13,6 @@ The Pokédex covers 126 Gen I Pokémon plus MissingNo. Marvédex links five hero
   <img src="docs/demo/evolution-atlas-loop.webp" alt="Animated preview of recursive zoom in Pokédex and Marvédex">
 </picture>
 
-[Watch the 21-second demo (MP4)](docs/demo/evolution-atlas.mp4)
-
 ![Pokédex showing the Bulbasaur photomosaic, its evolution line, and the Kanto index](docs/demo/pokedex.webp)
 
 ![Marvédex showing the Spider-Man photomosaic and the five-entry Hero index](docs/demo/marvedex.webp)
