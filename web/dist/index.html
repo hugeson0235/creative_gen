@@ -4,17 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#9e303e">
-  <meta name="description" content="A Kanto Pokédex for exploring Pokémon evolution through recursive photomosaics.">
+  <meta name="description" content="Explore Pokémon evolution and five Marvel hero mosaics in an interactive viewer.">
   <title>Pokédex · Evolution Atlas</title>
   <link rel="preload" href="fonts/barlow-condensed-bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=10">
-  <script type="module" src="app.js?v=14"></script>
+  <link rel="stylesheet" href="styles.css?v=18">
+  <script type="module" src="app.js?v=21"></script>
 </head>
 <body>
   <a class="skip-link" href="#artwork">Skip to mosaic</a>
-  <main class="atlas" aria-label="Pokédex Evolution Atlas">
+  <main class="atlas" id="atlas" aria-label="Pokédex Evolution Atlas">
     <header class="scene-header">
-      <div class="wordmark"><span class="device-lens" aria-hidden="true"></span><div><strong>Pokédex</strong><span>Kanto<span class="wordmark-context"> · Evolution Atlas</span></span></div></div>
+      <nav class="dex-switch" aria-label="Choose a dex">
+        <a class="wordmark" id="pokemon-dex" href="?dex=pokemon" aria-label="Pokédex" aria-current="page"><span class="device-lens" aria-hidden="true"></span><strong>Pokédex</strong></a>
+        <a class="wordmark wordmark--marvel" id="marvel-dex" href="?dex=marvel" aria-label="Marvédex"><span class="device-lens" aria-hidden="true"></span><strong>Marvédex</strong></a>
+      </nav>
       <div class="device-vents" aria-hidden="true"></div>
       <div class="scene-navigation">
         <button type="button" id="focus-view" class="tool-button focus-view" aria-pressed="false"><span class="frame-icon" aria-hidden="true"></span><span id="focus-view-label">Full screen</span></button>
@@ -23,7 +26,7 @@
     </header>
 
     <div class="atlas-body">
-      <aside class="specimen-rail" aria-label="Current Pokémon">
+      <aside class="specimen-rail" id="specimen-rail" aria-label="Current Pokémon">
         <section class="specimen" aria-labelledby="species-title">
           <div class="portrait-window"><img id="specimen-portrait" alt="" hidden></div>
           <div class="specimen-readout">
@@ -37,7 +40,7 @@
           </div>
         </section>
 
-        <section class="evolution-panel" aria-labelledby="evolution-title">
+        <section class="evolution-panel" id="evolution-panel" aria-labelledby="evolution-title">
           <h2 id="evolution-title">Evolution line</h2>
           <div id="evolution-path" class="evolution-path"></div>
         </section>
@@ -46,16 +49,12 @@
 
       <section class="artwork-console" aria-label="Mosaic viewer">
         <div class="screen-bezel">
-          <div class="scene-status">
-            <div class="scene-position"><span id="depth-label" class="depth-label">ROOT VIEW</span><nav id="breadcrumbs" aria-label="Mosaic depth"><span>Pokédex</span></nav></div>
-            <div class="scene-dimensions"><span id="node-summary"></span><span id="image-dimensions"></span></div>
-            <span id="detail-status" class="detail-status" role="status"></span>
-          </div>
           <div class="artwork-stage" id="artwork-stage">
             <div id="atlas-ambient" class="atlas-ambient" aria-hidden="true"></div>
             <div class="atlas-grid" aria-hidden="true"></div>
-            <canvas id="artwork" tabindex="0" role="application" aria-roledescription="zoomable mosaic" aria-label="Pokémon mosaic viewer" aria-describedby="canvas-help"></canvas>
+            <canvas id="artwork" tabindex="0" role="application" aria-roledescription="zoomable mosaic" aria-label="Pokémon mosaic viewer"></canvas>
             <div class="mosaic-reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <span id="detail-status" class="detail-status" role="status"></span>
             <div id="viewer-state" class="viewer-state" role="status" aria-live="polite">
               <span class="device-lens" aria-hidden="true"></span>
               <h2 id="state-title">Opening Pokédex</h2>
@@ -77,25 +76,29 @@
               <button type="button" id="parent-node" class="tool-button dock-button" disabled>Parent</button>
               <button type="button" id="child-node" class="tool-button dock-button" disabled>Child</button>
             </div>
-            <div class="dock-switches" role="group" aria-label="Mosaic options">
-              <label class="switch"><input type="checkbox" id="auto-zoom" checked autocomplete="off" aria-describedby="canvas-help"><span class="switch-track" aria-hidden="true"></span><span>Auto zoom</span></label>
-              <label class="switch"><input type="checkbox" id="show-overlay" checked autocomplete="off"><span class="switch-track" aria-hidden="true"></span><span>Mark nested tiles</span></label>
+            <div class="playback-controls" role="group" aria-label="Auto play controls">
+              <button type="button" id="auto-play" class="tool-button dock-button" aria-pressed="false" disabled>
+                <span class="playback-icon" aria-hidden="true"></span>Auto play
+              </button>
+              <label for="auto-play-speed">Speed</label>
+              <input type="range" id="auto-play-speed" min="0.5" max="3" step="0.25" value="1" aria-valuetext="1×" autocomplete="off">
+              <output id="auto-play-speed-value" for="auto-play-speed" aria-hidden="true">1×</output>
             </div>
+            <output id="mosaic-depth" aria-label="Mosaic depth">Depth —</output>
           </div>
-          <p id="canvas-help" class="canvas-help">Zoom in anywhere to enter the next mosaic · Zoom out to go back</p>
         </footer>
       </section>
 
       <dialog class="catalog" id="catalog-panel" aria-labelledby="catalog-title">
         <div class="catalog-shell">
           <header class="catalog-header">
-            <div><h2 id="catalog-title">Kanto index</h2><p id="gallery-count"></p></div>
+            <h2 id="catalog-title">Kanto index</h2>
             <button type="button" id="close-catalog" class="tool-button close-catalog" aria-label="Close catalog">×</button>
           </header>
           <div class="index-controls">
-            <label class="sr-only" for="species-search">Find a Pokémon</label>
+            <label class="sr-only" id="search-label" for="species-search">Find a Pokémon</label>
             <div class="search-field"><span class="search-icon" aria-hidden="true"></span><input id="species-search" type="search" placeholder="Search name or number" autocomplete="off" spellcheck="false"></div>
-            <div class="list-heading"><span id="catalog-count" role="status">Loading index</span><label class="switch available-filter"><input id="available-only" type="checkbox" checked autocomplete="off"><span class="switch-track" aria-hidden="true"></span><span>Generated only</span></label></div>
+            <span id="catalog-count" class="sr-only" role="status">Loading index</span>
           </div>
           <nav id="species-list" class="species-list" aria-label="Choose a Pokémon"><p class="list-message">Loading species…</p></nav>
         </div>

@@ -1,27 +1,33 @@
-import { MosaicViewer, LatestRequest, ancestry, childNode, inflateResponse, linkedZoomTile, validateManifest } from './viewer.js?v=9';
+import { MosaicViewer, LatestRequest, ancestry, childNode, inflateResponse, linkedZoomTile, validateManifest } from './viewer.js?v=13';
 
 const $ = id => document.getElementById(id);
-const catalogURL = new URL('data/catalog.json', document.baseURI);
+const marvel = new URL(document.URL).searchParams.get('dex') === 'marvel';
+const dexName = marvel ? 'Marvédex' : 'Pokédex';
+const indexName = marvel ? 'Hero index' : 'Kanto index';
+const catalogURL = new URL(marvel ? 'data/marvedex/catalog.json' : 'data/catalog.json', document.baseURI);
 const profilesURL = new URL('dex/profiles.json', catalogURL);
 const catalogDialog = $('catalog-panel');
 const dockedIndex = window.matchMedia('(min-width: 1180px) and (min-height: 570px)');
 const stage = $('artwork-stage');
 const ambientStyle = $('atlas-ambient').style;
-const autoZoom = $('auto-zoom');
-const showOverlay = $('show-overlay');
+const autoPlay = $('auto-play');
+const autoPlaySpeed = $('auto-play-speed');
+const autoPlayPreferenceKey = 'atlas.autoplay';
 const selection = new LatestRequest();
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
-const mosaicMethod = 'photoquilt';
-const kantoSpeciesCount = 151;
+const mosaicMethod = marvel ? 'mosaic' : 'photoquilt';
+const indexSize = marvel ? 5 : 151;
+const missingNo = { id: 152, name: 'missingno', display_name: 'MissingNo.', types: ['normal'] };
 
 let catalog, species, activeGallery, manifest, manifestURL, node, activeController, retryAction;
 let repeatLink, turn = 0;
 let catalogReturnFocus;
+let autoPlayEnabled = readAutoPlayPreference();
 let profiles = {}, speciesByName = new Map(), generatedNames = new Set(), evolutionLines = new Map();
 
 const titleCase = name => String(name || '').replace(/(^|[-\s])\w/g, c => c.toUpperCase()).replaceAll('-', ' ');
 const displayName = name => speciesByName.get(name)?.display_name || titleCase(name);
-const dexNumber = entry => String(entry.id).padStart(3, '0');
+const dexNumber = entry => entry.name === missingNo.name ? '???' : String(entry.id).padStart(3, '0');
 
 function galleryFor(name) {
   return catalog?.gallery.find(entry => entry.species === name);
@@ -48,6 +54,7 @@ function setControls(ready) {
   for (const id of ['zoom-in', 'zoom-out', 'fit-view']) $(id).disabled = !ready;
   $('parent-node').disabled = !ready || !parentLink();
   $('child-node').disabled = !ready || !childLink(linkedZoomTile(node, viewer.selected));
+  autoPlay.disabled = !ready || !parentLink(true);
 }
 
 function resetAmbientReveal() {
@@ -65,16 +72,41 @@ function updateAmbient(preview, revealing = false) {
   ambientStyle.setProperty(revealing ? '--next-scene-image' : '--scene-image', `url(${JSON.stringify(url)})`);
 }
 
+function readAutoPlayPreference() {
+  try {
+    const saved = sessionStorage.getItem(autoPlayPreferenceKey);
+    if (saved === 'true' || saved === 'false') return saved === 'true';
+  } catch { /* Storage can be unavailable in restricted browsers. */ }
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function syncAutoPlay() {
+  autoPlay.setAttribute('aria-pressed', String(autoPlayEnabled));
+  viewer.setAutoPlay(autoPlayEnabled && !autoPlay.disabled && !catalogDialog.matches(':modal'), { transient: true });
+}
+
+function setAutoPlayPreference(enabled) {
+  autoPlayEnabled = enabled;
+  try { sessionStorage.setItem(autoPlayPreferenceKey, String(enabled)); }
+  catch { /* Keep the preference for this page when storage is unavailable. */ }
+  syncAutoPlay();
+}
+
 const viewer = new MosaicViewer($('artwork'), {
   onState(state, error, revealing) {
     setControls(state === 'ready');
     updateAmbient(state === 'ready' ? node?.preview : undefined, revealing);
-    if (state === 'ready') showState('ready', '', '');
-    else if (state === 'loading') showState('loading', 'Opening image', 'Loading the generated specimen.');
+    if (state === 'ready') {
+      showState('ready', '', '');
+    } else if (state === 'loading') showState('loading', 'Opening image', 'Loading the generated specimen.');
     else showState('error', 'Image unavailable', error?.message || 'The image could not be loaded.', () => node && openNode(node.id, turn));
+    syncAutoPlay();
   },
   onEnter: enterTile,
   onBack: goParent,
+  onAutoPlayChange(playing, transient) {
+    if (!transient) setAutoPlayPreference(playing);
+  },
   onZoomNavigate: zoomNavigation,
   onZoomTransition(progress) {
     const image = ambientStyle.getPropertyValue('--next-scene-image');
@@ -103,10 +135,9 @@ function resetScene() {
   repeatLink = null;
   turn = 0;
   setControls(false);
-  $('breadcrumbs').replaceChildren(document.createTextNode('Pokédex'));
-  $('depth-label').textContent = 'ROOT VIEW';
-  for (const id of ['node-summary', 'image-dimensions', 'detail-status']) $(id).textContent = '';
+  $('detail-status').textContent = '';
   $('zoom-level').textContent = '—';
+  $('mosaic-depth').textContent = 'Depth —';
 }
 
 function portraitURL(entry) {
@@ -127,14 +158,12 @@ function portrait(entry) {
 
 function catalogButton(entry) {
   const name = displayName(entry.name);
-  const available = generatedNames.has(entry.name);
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'species-button';
   button.dataset.species = entry.name;
-  button.disabled = !available;
   button.setAttribute('aria-current', String(entry.name === species?.name));
-  button.setAttribute('aria-label', `${name}, number ${entry.id}, ${available ? 'generated images available' : 'not generated'}`);
+  button.setAttribute('aria-label', entry.name === missingNo.name ? name : `${name}, number ${entry.id}`);
 
   const thumbnail = document.createElement('span');
   thumbnail.className = 'species-thumb';
@@ -157,10 +186,7 @@ function catalogButton(entry) {
   title.className = 'species-name';
   title.textContent = name;
   label.append(number, title);
-  const status = document.createElement('span');
-  status.className = 'species-availability';
-  status.textContent = available ? 'Generated' : 'Not generated';
-  button.append(thumbnail, label, status);
+  button.append(thumbnail, label);
   button.addEventListener('click', () => chooseSpecies(entry));
   return button;
 }
@@ -168,10 +194,10 @@ function catalogButton(entry) {
 function renderCatalog() {
   const query = $('species-search').value.trim().toLowerCase().replace(/^(?:#|no\.?\s*)/, '');
   const entries = catalog.species.filter(entry =>
-    (!$('available-only').checked || generatedNames.has(entry.name))
+    generatedNames.has(entry.name)
     && (!query || entry.name.toLowerCase().includes(query) || displayName(entry.name).toLowerCase().includes(query) || dexNumber(entry).includes(query))
   );
-  entries.sort((a, b) => Number(generatedNames.has(b.name)) - Number(generatedNames.has(a.name)) || a.id - b.id);
+  entries.sort((a, b) => a.id - b.id);
   const list = $('species-list');
   const focused = document.activeElement?.dataset.species;
   const scroll = list.scrollTop;
@@ -180,7 +206,7 @@ function renderCatalog() {
   if (!entries.length) {
     const message = document.createElement('p');
     message.className = 'list-message';
-    message.textContent = 'No entries match. Try a name or Pokédex number.';
+    message.textContent = 'No entries match. Try a name or number.';
     fragment.append(message);
   }
   list.replaceChildren(fragment);
@@ -253,7 +279,7 @@ function renderContext() {
   $('species-title').textContent = name;
   $('species-number').textContent = `No. ${dexNumber(species)}`;
   $('species-genus').textContent = profile?.genus ?? '';
-  document.title = `${name} · Pokédex Evolution Atlas`;
+  document.title = `${name} · ${marvel ? dexName : 'Pokédex Evolution Atlas'}`;
   document.body.dataset.sceneType = species.types?.[0] ?? '';
   const image = $('specimen-portrait');
   const art = portraitURL(species);
@@ -270,13 +296,17 @@ function renderContext() {
   }));
 
   const height = profile?.height_dm, weight = profile?.weight_hg;
+  const ageQualifier = profile?.measurement_age == null ? '' : ` at age ${profile.measurement_age}`;
+  $('height-stat').querySelector('dt').textContent = `Height${ageQualifier}`;
+  $('weight-stat').querySelector('dt').textContent = `Weight${ageQualifier}`;
   $('species-stats').hidden = !Number.isFinite(height) && !Number.isFinite(weight);
   $('height-stat').hidden = !Number.isFinite(height);
   $('weight-stat').hidden = !Number.isFinite(weight);
   $('species-height').textContent = Number.isFinite(height) ? `${numberFormat.format(height / 10)} m` : '';
   $('species-weight').textContent = Number.isFinite(weight) ? `${numberFormat.format(weight / 10)} kg` : '';
 
-  renderEvolution();
+  $('evolution-panel').hidden = marvel || species.name === missingNo.name;
+  if (!$('evolution-panel').hidden) renderEvolution();
 }
 
 function chooseSpecies(entry) {
@@ -337,7 +367,7 @@ async function loadGallery() {
   resetScene();
   const view = recordView(species.name);
   if (!view) {
-    showState('empty', 'Species record', `A generated image is unavailable for ${displayName(species.name)}. Its type and evolution details are still available.`);
+    showState('empty', 'Image unavailable', `There is no mosaic for ${displayName(species.name)}.`);
     return;
   }
   const { gallery, binding } = view;
@@ -346,10 +376,10 @@ async function loadGallery() {
     const url = new URL(gallery.manifest, catalogURL);
     const data = await fetchJSON(url, activeController.signal, gallery.manifest_encoding);
     if (!selection.isCurrent(token)) return;
-    validateManifest(data, gallery.species, mosaicMethod);
+    validateManifest(data, gallery.species, gallery.method);
     if (Object.values(data.nodes).some(item => !speciesByName.has(item.species)
       || (item.tile_species && !speciesByName.has(item.tile_species)))) {
-      throw new Error('This mosaic contains a Pokémon outside the Kanto index.');
+      throw new Error(`This mosaic contains an entry outside the ${indexName}.`);
     }
     for (const [name, views] of Object.entries(catalog.generated_views ?? {})) {
       const sample = views[mosaicMethod];
@@ -378,7 +408,7 @@ function renderNode(id, nextTurn = 0) {
   catch (error) {
     viewer.clear();
     setControls(false);
-    showState('error', 'The evolution path could not be opened', error.message);
+    showState('error', 'The mosaic could not be opened', error.message);
     return;
   }
   const record = speciesByName.get(next.species);
@@ -390,36 +420,11 @@ function renderNode(id, nextTurn = 0) {
   node = next;
   turn = nextTurn;
   $('detail-status').textContent = '';
-  const fragment = document.createDocumentFragment();
   const depth = trail.length - 1 + turn * (repeatLink?.depth ?? 0);
-  const visibleTrail = trail.map(ancestor => ({ ancestor, step: turn }));
-  if (repeatLink && turn !== 0) visibleTrail.unshift({ ancestor: repeatLink.origin, step: turn - 1 });
-  for (const [index, { ancestor, step }] of visibleTrail.entries()) {
-    if (index) {
-      const divider = document.createElement('span');
-      divider.className = 'crumb-divider';
-      divider.setAttribute('aria-hidden', 'true');
-      divider.textContent = '/';
-      fragment.append(divider);
-    }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = displayName(ancestor.species);
-    if (ancestor.id === id && step === turn) button.setAttribute('aria-current', 'location');
-    button.addEventListener('click', () => openNode(ancestor.id, step));
-    fragment.append(button);
-  }
-  const breadcrumbs = $('breadcrumbs');
-  breadcrumbs.replaceChildren(fragment);
-  breadcrumbs.scrollLeft = breadcrumbs.scrollWidth;
-  $('depth-label').textContent = depth === 0 ? 'ROOT VIEW' : `DEPTH ${depth}`;
-  const children = next.tiles.filter(tile => childLink(tile)).length;
-  $('node-summary').textContent = next.tile_species
-    ? `${next.tiles.length} ${displayName(next.tile_species)} tiles · ${children} expandable`
-    : 'Generated tile image';
-  $('image-dimensions').textContent = `${next.width.toLocaleString()} × ${next.height.toLocaleString()} px`;
+  $('mosaic-depth').textContent = `Depth ${depth}`;
   $('artwork').setAttribute('aria-label', next.tile_species
     ? `${displayName(next.species)} mosaic composed of ${displayName(next.tile_species)} tiles, depth ${depth}`
+    : marvel || activeGallery?.method === 'image' ? `${displayName(next.species)} mosaic`
     : `Generated ${displayName(next.species)} tile image`);
   return next;
 }
@@ -440,7 +445,7 @@ function childLink(tile) {
 
 function parentLink(allowRootRepeat = false) {
   if (!node) return null;
-  if (repeatLink && node === repeatLink.target && (allowRootRepeat || turn !== 0)) {
+  if (repeatLink && node === repeatLink.target && (marvel || allowRootRepeat || turn !== 0)) {
     return { node: repeatLink.origin, tile: repeatLink.cell, turn: turn - 1 };
   }
   const parent = manifest.nodes[node.parent_id];
@@ -480,7 +485,7 @@ function syncIndexDock() {
     catalogDialog.close();
   }
   trigger.setAttribute('aria-expanded', String(catalogDialog.open));
-  trigger.setAttribute('aria-label', dockedIndex.matches ? 'Search Kanto index' : 'Open Kanto index');
+  trigger.setAttribute('aria-label', `${dockedIndex.matches ? 'Search' : 'Open'} ${indexName}`);
 }
 
 function openCatalog(returnFocus = document.activeElement) {
@@ -489,6 +494,7 @@ function openCatalog(returnFocus = document.activeElement) {
     catalogReturnFocus = returnFocus === document.body ? $('open-catalog') : returnFocus;
     catalogDialog.showModal();
     $('open-catalog').setAttribute('aria-expanded', 'true');
+    syncAutoPlay();
   }
   $('species-search').focus();
 }
@@ -500,11 +506,12 @@ function syncFullscreenControl() {
   $('focus-view-label').textContent = active ? 'Exit full screen' : 'Full screen';
 }
 
-function syncAutoZoom() {
-  viewer.setAutoZoom(autoZoom.checked);
-  $('canvas-help').textContent = autoZoom.checked
-    ? 'Zoom in anywhere to enter the next mosaic · Zoom out to go back'
-    : 'Zoom into a nested tile to enter · Zoom out to return';
+function syncAutoPlaySpeed() {
+  const speed = Number(autoPlaySpeed.value);
+  const label = `${speed}×`;
+  autoPlaySpeed.setAttribute('aria-valuetext', label);
+  $('auto-play-speed-value').textContent = label;
+  viewer.setAutoPlaySpeed(speed);
 }
 
 async function toggleFullscreen() {
@@ -520,18 +527,21 @@ $('species-search').addEventListener('input', () => {
   $('species-list').scrollTop = 0;
   if (catalog) renderCatalog();
 });
-$('available-only').addEventListener('change', () => {
-  $('species-list').scrollTop = 0;
-  if (catalog) renderCatalog();
-});
 
-$('zoom-in').addEventListener('click', () => viewer.zoom(1.5));
-$('zoom-out').addEventListener('click', () => viewer.zoom(1 / 1.5));
-$('fit-view').addEventListener('click', () => viewer.fit());
-$('parent-node').addEventListener('click', goParent);
-$('child-node').addEventListener('click', () => enterTile(linkedZoomTile(node, viewer.selected)));
-showOverlay.addEventListener('change', () => viewer.setOverlay(showOverlay.checked));
-autoZoom.addEventListener('change', syncAutoZoom);
+for (const [button, action] of [
+  ['zoom-in', () => viewer.zoom(1.5)],
+  ['zoom-out', () => viewer.zoom(1 / 1.5)],
+  ['fit-view', () => viewer.fit()],
+  ['parent-node', goParent],
+  ['child-node', () => enterTile(linkedZoomTile(node, viewer.selected))],
+]) {
+  $(button).addEventListener('click', () => {
+    setAutoPlayPreference(false);
+    action();
+  });
+}
+autoPlay.addEventListener('click', () => setAutoPlayPreference(!autoPlayEnabled));
+autoPlaySpeed.addEventListener('input', syncAutoPlaySpeed);
 $('retry-load').addEventListener('click', () => retryAction?.());
 $('open-catalog').addEventListener('click', event => openCatalog(event.currentTarget));
 $('close-catalog').addEventListener('click', () => catalogDialog.close());
@@ -540,6 +550,7 @@ catalogDialog.addEventListener('click', event => {
   if (event.target === catalogDialog && catalogDialog.matches(':modal')) catalogDialog.close();
 });
 catalogDialog.addEventListener('close', () => {
+  syncAutoPlay();
   if (catalogDialog.open) return;
   $('open-catalog').setAttribute('aria-expanded', 'false');
   const previous = catalogReturnFocus;
@@ -550,6 +561,11 @@ catalogDialog.addEventListener('close', () => {
 });
 $('focus-view').addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', syncFullscreenControl);
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  autoPlayEnabled = readAutoPlayPreference();
+  syncAutoPlay();
+});
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || catalogDialog.matches(':modal')) return;
   if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey
@@ -559,37 +575,61 @@ document.addEventListener('keydown', event => {
 });
 
 async function loadCatalog() {
-  showState('loading', 'Opening Pokédex', 'Loading species and mosaics.');
+  showState('loading', `Opening ${dexName}`, 'Loading the index and mosaics.');
   try {
     const [data, extra] = await Promise.all([fetchJSON(catalogURL), fetchJSON(profilesURL).catch(() => ({}))]);
     if (data.schema_version !== 1 || !Array.isArray(data.species)) throw new Error('This catalog uses an unsupported format.');
-    const kanto = data.species.filter(entry => Number.isInteger(entry.id) && entry.id >= 1 && entry.id <= kantoSpeciesCount);
+    const entries = data.species.filter(entry => Number.isInteger(entry.id) && entry.id >= 1 && entry.id <= indexSize);
     profiles = extra;
-    speciesByName = new Map(kanto.map(entry => [entry.name, entry]));
-    evolutionLines = indexEvolutionLines(kanto);
+    speciesByName = new Map(entries.map(entry => [entry.name, entry]));
+    if (!marvel) evolutionLines = indexEvolutionLines(entries);
     const gallery = (data.gallery ?? []).filter(entry => entry.method === mosaicMethod && speciesByName.has(entry.species));
-    catalog = { ...data, species: kanto, gallery };
-    generatedNames = new Set(kanto
+    if (!marvel) {
+      entries.push(missingNo);
+      speciesByName.set(missingNo.name, missingNo);
+      // The Wall Street Journal reported these measurements from Huang's junior table-tennis years.
+      profiles[missingNo.id] = {
+        art: 'art/missingno-sprite.png', genus: 'Legendary Pokémon',
+        measurement_age: 14, height_dm: 16, weight_hg: 476
+      };
+      gallery.push({ species: missingNo.name, method: 'image', manifest: 'gallery/missingno/image/manifest.json' });
+    }
+    catalog = { ...data, species: entries, gallery };
+    generatedNames = new Set(entries
       .filter(entry => recordView(entry.name))
       .map(entry => entry.name));
-    $('gallery-count').textContent = `${generatedNames.size} generated · ${catalog.species.length} indexed`;
-    const charizard = speciesByName.get('charizard');
-    const initial = charizard && generatedNames.has(charizard.name) ? charizard
-      : kanto.find(entry => generatedNames.has(entry.name));
+    const preferred = speciesByName.get(marvel ? 'spider-man' : 'bulbasaur');
+    const initial = preferred && generatedNames.has(preferred.name) ? preferred
+      : entries.find(entry => generatedNames.has(entry.name));
     if (initial) chooseSpecies(initial);
     else {
       renderCatalog();
-      showState('empty', 'No generated images', 'The Kanto index lists species and their generation status.');
+      showState('empty', 'No mosaics available', 'No generated mosaics were found in this index.');
     }
   } catch (error) {
-    showState('error', 'Pokédex unavailable', error.message, loadCatalog);
+    showState('error', `${dexName} unavailable`, error.message, loadCatalog);
     $('species-list').replaceChildren();
     $('catalog-count').textContent = 'Index unavailable';
   }
 }
 
+if (marvel) {
+  document.body.dataset.dex = 'marvel';
+  document.querySelector('meta[name="theme-color"]').content = '#173f66';
+  document.title = dexName;
+  $('pokemon-dex').removeAttribute('aria-current');
+  $('marvel-dex').setAttribute('aria-current', 'page');
+  $('atlas').setAttribute('aria-label', dexName);
+  $('specimen-rail').setAttribute('aria-label', 'Current hero');
+  $('species-title').textContent = dexName;
+  $('artwork').setAttribute('aria-label', 'Hero mosaic viewer');
+  $('catalog-title').textContent = indexName;
+  $('search-label').textContent = 'Find a hero';
+  $('species-list').setAttribute('aria-label', 'Choose a hero');
+  for (const id of ['evolution-panel', 'species-types']) $(id).hidden = true;
+}
+
 syncIndexDock();
 syncFullscreenControl();
-viewer.setOverlay(showOverlay.checked);
-syncAutoZoom();
+syncAutoPlaySpeed();
 loadCatalog();

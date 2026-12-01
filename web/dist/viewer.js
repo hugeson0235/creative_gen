@@ -40,6 +40,9 @@ export function validateManifest(data, species, method) {
   if (data.nodes[data.root_id].parent_id != null) throw new Error('The root has an invalid parent link.');
   for (const [id, node] of Object.entries(data.nodes)) {
     if (node.id !== id || ![node.width, node.height, node.grid].every(n => Number.isInteger(n) && n > 0) || typeof node.preview !== 'string') throw new Error('A mosaic node has invalid dimensions or preview metadata.');
+    if (node.preview_levels != null && (!Array.isArray(node.preview_levels) || node.preview_levels.some((level, index, levels) =>
+      !level || !Number.isInteger(level.width) || level.width <= (levels[index - 1]?.width ?? 0)
+      || typeof level.image !== 'string' || !level.image))) throw new Error('A mosaic node has invalid preview levels.');
     if (!Array.isArray(node.tiles)) throw new Error('A mosaic node has no tile metadata.');
     const cells = new Set();
     for (const tile of node.tiles) {
@@ -69,8 +72,10 @@ const TILE_PACK_CACHE_LIMIT = 16;
 // Leave a gap around fit size so a small reversal cannot bounce across levels.
 const ZOOM_ENTER_FIT_RATIO = 1.04;
 const ZOOM_EXIT_FIT_RATIO = 0.86;
-const PAST_ENTRANCE_LOG_RANGE = 0.2;
 const ZOOM_TRANSITION_MS = 180;
+const AUTO_PLAY_LEVEL_MS = 4000;
+const AUTO_PLAY_MAX_FRAME_MS = 100;
+const AUTO_PLAY_REVEAL_MAX_FRAME_MS = 64;
 // Bound recursion even if a one-cell grid links to a mosaic of the same size.
 const MAX_LINKED_TILE_DEPTH = 8;
 
@@ -126,7 +131,7 @@ function galleryPreviews(nodes, manifestURL) {
   for (const node of Object.values(nodes)) {
     linkedTiles.set(node, (node.tiles ?? []).filter(tile => tile.child_id && nodes[tile.child_id]));
   }
-  return { nodes, manifestURL, linkedTiles, images: new Map() };
+  return { nodes, manifestURL, linkedTiles, images: new Map(), levels: new Map() };
 }
 
 /** Canvas renderer: previews establish the scene; native tile images supply zoom detail. */
@@ -136,13 +141,14 @@ export class MosaicViewer {
     this.requests = new LatestRequest(); this.pointers = new Map(); this.tileImages = new Map(); this.selected = null;
     this.detailRequests = new Map(); this.detailFailures = new Set(); this.detailQueue = []; this.detailKeys = new Set();
     this.tilePacks = new Map();
-    this.view = { scale: 1, x: 0, y: 0 }; this.overlay = true; this.ready = false;
-    this.autoZoom = false;
+    this.view = { scale: 1, x: 0, y: 0 }; this.ready = false;
+    this.autoPlay = false; this.autoPlaySpeed = 1;
     this.doubleClickBlocked = false;
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement);
     canvas.addEventListener('wheel', event => {
       if (!this.ready) return;
+      this.setAutoPlay(false);
       // Wheel events may report pixels, lines, or pages.
       const mode = event.deltaMode;
       const distance = event.deltaY * (mode === 1 ? 16 : mode === 2 ? this.height : 1);
@@ -150,6 +156,7 @@ export class MosaicViewer {
     }, { passive: false });
     canvas.addEventListener('pointerdown', event => {
       if (!this.ready || event.button > 0) return;
+      this.setAutoPlay(false);
       canvas.focus({ preventScroll: true }); canvas.setPointerCapture(event.pointerId);
       this.pointers.set(event.pointerId, this.point(event));
       this.startPoint = this.point(event); this.dragged = this.gesture = this.pointers.size > 1;
@@ -165,6 +172,7 @@ export class MosaicViewer {
     canvas.addEventListener('pointercancel', event => { this.pointers.delete(event.pointerId); if (!this.pointers.size) canvas.classList.remove('dragging'); });
     canvas.addEventListener('click', event => {
       if (!this.ready || event.button > 0 || this.pointers.size) return;
+      this.setAutoPlay(false);
       const invalid = this.dragged || this.gesture;
       // Native click counts delimit a double-click sequence across both presses.
       if (event.detail < 2) this.doubleClickBlocked = invalid;
@@ -173,6 +181,7 @@ export class MosaicViewer {
     });
     canvas.addEventListener('dblclick', event => {
       if (!this.ready || event.button > 0 || this.pointers.size || this.dragged || this.gesture || this.doubleClickBlocked) return;
+      this.setAutoPlay(false);
       event.preventDefault(); this.selectAt(this.point(event));
       if (this.selected?.child_id) this.enter();
       else if (this.selected) this.fitTile(this.selected);
@@ -180,6 +189,7 @@ export class MosaicViewer {
     });
     canvas.addEventListener('keydown', event => {
       if (!this.ready) return;
+      this.setAutoPlay(false);
       const pans = { ArrowLeft: [64, 0], ArrowRight: [-64, 0], ArrowUp: [0, 64], ArrowDown: [0, -64] };
       if (pans[event.key]) { event.preventDefault(); this.pan(...pans[event.key]); }
       else if (event.key === '+' || event.key === '=') { event.preventDefault(); this.zoom(1.3); }
@@ -215,7 +225,14 @@ export class MosaicViewer {
     this.draw();
   }
   clear() {
+    this.setAutoPlay(false, { transient: true });
     this.cancelZoomNavigation(); this.finishZoomTransition(); this.resetDetails();
+    if (this.gallery?.pendingLevel) {
+      this.gallery.pendingLevel.abort();
+      this.gallery.pendingLevel = null;
+    }
+    window.cancelAnimationFrame(this.imageDrawFrame);
+    this.imageDrawFrame = null;
     this.ready = false; this.node = null; this.image = null; this.gallery = null; this.selected = null;
     this.pointers.clear(); this.canvas.classList.remove('dragging'); this.draw();
   }
@@ -243,7 +260,9 @@ export class MosaicViewer {
       this.useSceneImages(scene);
       this.ready = true; this.fit(); this.callbacks.onState?.('ready');
       if (scene.missingLinkedImage) this.callbacks.onDetailError?.();
-    } catch (error) { if (this.requests.isCurrent(token)) this.callbacks.onState?.('error', error); }
+    } catch (error) {
+      if (this.requests.isCurrent(token)) { this.setAutoPlay(false); this.callbacks.onState?.('error', error); }
+    }
   }
   async loadSceneImages(node, manifestURL, signal) {
     const gallery = this.gallery;
@@ -251,7 +270,9 @@ export class MosaicViewer {
     const load = async mosaic => {
       const cached = images.get(mosaic);
       if (cached) return cached;
-      const image = await this.loadImage(new URL(mosaic.preview, manifestURL).href, { signal });
+      const image = await this.loadImage(new URL(mosaic.preview, manifestURL).href, {
+        signal, decode: Boolean(mosaic.preview_levels?.length)
+      });
       images.set(mosaic, image);
       return image;
     };
@@ -271,16 +292,80 @@ export class MosaicViewer {
     this.image = scene.image;
     if (this.gallery) this.gallery.images = scene.images;
   }
-  loadImage(url, { signal } = {}) {
+  loadImage(url, { signal, decode = false, priority } = {}) {
     return new Promise((resolve, reject) => {
       const image = new Image(); image.decoding = 'async';
+      if (priority) image.fetchPriority = priority;
       const cleanup = () => { image.onload = null; image.onerror = null; signal?.removeEventListener('abort', abort); };
       const abort = () => { cleanup(); image.src = ''; reject(new Error('Image request cancelled.')); };
-      image.onload = () => { cleanup(); resolve(image); };
-      image.onerror = () => { cleanup(); reject(new Error('The generated image could not be loaded.')); };
+      const loaded = () => { cleanup(); resolve(image); };
+      const failed = () => { cleanup(); reject(new Error('The generated image could not be loaded.')); };
+      image.onload = () => {
+        if (decode && image.decode) image.decode().then(loaded, failed);
+        else loaded();
+      };
+      image.onerror = failed;
       if (signal?.aborted) { abort(); return; }
       signal?.addEventListener('abort', abort, { once: true }); image.src = url;
     });
+  }
+  previewFor(node, width, fallback) {
+    const cached = this.zoomTransition?.previewLevels ?? this.gallery?.levels;
+    if (!cached) return fallback;
+    let image = fallback, previousWidth = fallback.naturalWidth;
+    for (const level of node.preview_levels ?? []) {
+      if (width <= previousWidth) break;
+      image = cached.get(level) || image;
+      previousWidth = level.width;
+    }
+    return image;
+  }
+  loadPreviewLevel(width, detailEdge) {
+    const { gallery, node } = this;
+    const levels = node.preview_levels;
+    if (!levels?.length || !gallery || gallery.pendingLevel || this.zoomTransition) return;
+    if (!gallery.overviewPainted) {
+      gallery.overviewPainted = true;
+      // Let the ready callback restore the playback preference before selecting a larger preview.
+      queueMicrotask(() => {
+        if (this.gallery === gallery && this.node === node) this.loadPreviewLevel(width, detailEdge);
+      });
+      return;
+    }
+    // Keep playback requests at the resolution each centered scene will use.
+    if (this.autoPlay) width = Math.min(width, node.width * this.wholeImageFit().scale * this.dpr, levels[0].width);
+    if (width > detailEdge) return; // Native tiles cover the visible region at this zoom.
+    const level = levels.findLast((level, index) => gallery.levels.get(level) !== null
+      && width > (levels[index - 1]?.width ?? this.image.naturalWidth));
+    if (!level || gallery.levels.has(level)) return;
+    const controller = new AbortController();
+    gallery.pendingLevel = controller;
+    this.loadImage(new URL(level.image, this.manifestURL).href, { signal: controller.signal, decode: true, priority: 'low' })
+      .then(image => {
+        if (controller.signal.aborted || this.gallery !== gallery) return;
+        // Only the current large preview is retained. Smaller overviews are reusable throughout the loop.
+        if (levels.length > 1 && level === levels.at(-1)) {
+          gallery.levels.delete(gallery.largeLevel);
+          gallery.largeLevel = level;
+        }
+        gallery.levels.set(level, image);
+      }, () => {
+        if (!controller.signal.aborted) gallery.levels.set(level, null);
+      }).finally(() => {
+        if (gallery.pendingLevel === controller) gallery.pendingLevel = null;
+        if (!controller.signal.aborted && this.gallery === gallery && this.ready) this.requestImageDraw();
+      });
+  }
+  requestImageDraw() {
+    if (!this.node?.preview_levels?.length) { this.draw(); return; }
+    if (this.autoPlay || this.zoomTransition || this.imageDrawFrame != null) return;
+    this.imageDrawFrame = window.requestAnimationFrame(() => {
+      this.imageDrawFrame = null;
+      this.draw();
+    });
+  }
+  detailEdge(node, image) {
+    return (node.preview_levels?.at(-1)?.width ?? image.naturalWidth) * 1.15;
   }
   async loadTile(tile, signal) {
     const url = new URL(tile.image, this.manifestURL);
@@ -302,7 +387,7 @@ export class MosaicViewer {
     if (!bytes.length || signal.aborted) throw new Error('The requested tile is unavailable.');
     const objectURL = URL.createObjectURL(new Blob([bytes], { type: 'image/avif' }));
     try {
-      const image = await this.loadImage(objectURL, { signal });
+      const image = await this.loadImage(objectURL, { signal, decode: Boolean(this.node.preview_levels?.length) });
       image.dataset.mosaicSource = url.href;
       return image;
     } finally { URL.revokeObjectURL(objectURL); }
@@ -324,7 +409,7 @@ export class MosaicViewer {
             this.tileImages.delete(evicted);
           }
         } else { this.detailFailures.add(key); this.callbacks.onDetailError?.(); }
-        this.draw();
+        this.requestImageDraw();
       };
       this.loadTile(tile, request.controller.signal)
         .then(complete, () => complete(null));
@@ -366,24 +451,6 @@ export class MosaicViewer {
   centeredView(scale) {
     return { scale, x: (this.width - this.node.width * scale) / 2, y: (this.height - this.node.height * scale) / 2 };
   }
-  zoomTowardTile(factor, tile, fit) {
-    const targetScale = enterScale(this.node, fit.scale);
-    const scale = Math.min(this.view.scale * factor, Math.max(this.view.scale, targetScale));
-    if (scale <= fit.scale) return this.centeredView(scale);
-
-    const start = this.view.scale < fit.scale ? fit : this.view;
-    const center = tileCenter(this.node, tile);
-    const screen = imageToScreen(center, start);
-    const dx = this.width / 2 - screen.x, dy = this.height / 2 - screen.y;
-    const travel = Math.log(targetScale / start.scale);
-    // Small gestures steer proportionally. A camera already past the entrance
-    // can still steer at its current scale, even when zoom is capped.
-    let progress = travel > 0
-      ? Math.min(1, Math.log(scale / start.scale) / travel)
-      : Math.min(1, Math.log(factor) / PAST_ENTRANCE_LOG_RANGE);
-    if ((1 - progress) * Math.hypot(dx, dy) < 0.5) progress = 1;
-    return { scale, x: screen.x + dx * progress - center.x * scale, y: screen.y + dy * progress - center.y * scale };
-  }
   zoomTowardFit(factor, fit, minimum) {
     // Give each whole mosaic a centered frame before another outward handoff.
     const limit = this.view.scale > fit.scale ? fit.scale : minimum;
@@ -399,24 +466,23 @@ export class MosaicViewer {
   zoom(factor, point, destination) {
     if (!this.ready || !Number.isFinite(factor) || factor <= 0) return;
     const entering = factor > 1;
-    const automatic = this.autoZoom && this.callbacks.onZoomNavigate;
-    const linkedTile = automatic && entering ? linkedZoomTile(this.node, this.selected) : null;
     const fitted = fitViewport(this.width, this.height, this.node.width, this.node.height);
-    if (linkedTile) {
-      this.view = this.zoomTowardTile(factor, linkedTile, this.wholeImageFit());
-    } else if (automatic && factor < 1) {
+    if (this.autoPlay && factor < 1) {
       this.view = this.zoomTowardFit(factor, this.wholeImageFit(), fitted.scale * 0.5);
     } else {
       point ??= this.zoomAnchor(factor);
       destination ??= point;
-      this.view = zoomViewport(this.view, factor, point, fitted.scale * 0.5, Math.max(8, fitted.scale * 16));
+      const maximum = Math.max(8, fitted.scale * 16, enterScale(this.node, this.wholeImageFit().scale));
+      this.view = zoomViewport(this.view, factor, point, fitted.scale * 0.5, maximum);
       this.view.x += destination.x - point.x; this.view.y += destination.y - point.y;
     }
-    this.fitted = false; this.anchored = true; this.bound(); this.draw();
-    if (this.callbacks.onZoomNavigate && factor !== 1) this.checkZoomNavigation(entering, destination, linkedTile);
+    this.fitted = false; this.anchored = true; this.bound();
+    // The reveal RAF paints this camera too; avoid composing the same scene twice.
+    if (!this.autoPlay || !this.zoomTransition) this.draw();
+    if (this.callbacks.onZoomNavigate && factor !== 1) this.checkZoomNavigation(entering, destination);
   }
-  checkZoomNavigation(entering, point, linkedTile) {
-    const tile = entering ? linkedTile ?? hitTile(this.node, screenToImage(point, this.view)) : null;
+  checkZoomNavigation(entering, point) {
+    const tile = entering ? hitTile(this.node, screenToImage(point, this.view)) : null;
     const pending = this.zoomNavigation;
     if (pending) {
       if (pending.entering !== entering || (entering && pending.target.tile !== tile)) this.cancelZoomNavigation();
@@ -427,12 +493,9 @@ export class MosaicViewer {
       ? tile?.child_id && this.view.scale >= enterScale(this.node, fitScale)
       : this.view.scale <= ZOOM_EXIT_FIT_RATIO * fitScale;
     if (!crossed) return;
-    if (linkedTile) {
-      const center = imageToScreen(tileCenter(this.node, linkedTile), this.view);
-      if (Math.hypot(center.x - this.width / 2, center.y - this.height / 2) > 0.5) return;
-    }
     const target = this.callbacks.onZoomNavigate(entering ? 'in' : 'out', tile);
     if (target?.node?.preview && target.tile) this.navigateZoom(entering, target);
+    else if (this.autoPlay && !entering) this.setAutoPlay(false);
   }
   cancelZoomNavigation() {
     const pending = this.zoomNavigation;
@@ -449,6 +512,7 @@ export class MosaicViewer {
     } catch (error) {
       if (this.zoomNavigation === pending) {
         this.zoomNavigation = null;
+        this.setAutoPlay(false);
         this.callbacks.onZoomNavigationError?.(error);
       }
       return;
@@ -478,12 +542,19 @@ export class MosaicViewer {
   startZoomTransition(entering, tile, progress) {
     const start = performance.now();
     const duration = (1 - progress) * ZOOM_TRANSITION_MS;
+    const playback = this.autoPlay;
+    let previousTime = start, revealTime = 0;
     const transition = { entering, node: this.node, image: this.image, tile, progress,
-      selected: this.selected, details: new Map(this.tileImages) };
+      selected: this.selected, details: new Map(this.tileImages),
+      previewLevels: this.node.preview_levels?.length ? new Map(this.gallery?.levels) : null };
     this.zoomTransition = transition;
     const advance = time => {
       if (this.zoomTransition !== transition) return;
-      const elapsed = Math.max(0, Math.min(1, (time - start) / duration));
+      if (playback) {
+        revealTime += Math.min(AUTO_PLAY_REVEAL_MAX_FRAME_MS, Math.max(0, time - previousTime));
+        previousTime = time;
+      } else revealTime = time - start;
+      const elapsed = Math.max(0, Math.min(1, revealTime / duration));
       if (elapsed === 1) this.finishZoomTransition();
       else {
         transition.progress = progress + (1 - progress) * elapsed * elapsed * (3 - 2 * elapsed);
@@ -517,11 +588,39 @@ export class MosaicViewer {
   selectAt(point) { this.select(hitTile(this.node, screenToImage(point, this.view))); }
   select(tile) { this.selected = tile; this.callbacks.onSelect?.(tile); this.draw(); }
   enter() { if (this.selected?.child_id) this.callbacks.onEnter?.(this.selected); }
-  setOverlay(value) { this.overlay = value; this.draw(); }
-  setAutoZoom(enabled) {
-    if (this.autoZoom === enabled) return;
-    this.autoZoom = enabled;
-    this.cancelZoomNavigation();
+  setAutoPlay(enabled, { transient = false } = {}) {
+    const active = Boolean(enabled && this.ready && this.callbacks.onZoomNavigate);
+    if (this.autoPlay === active) return;
+    this.autoPlay = active;
+    if (!active) {
+      window.cancelAnimationFrame(this.autoPlayRun?.frame);
+      this.autoPlayRun = null;
+      this.cancelZoomNavigation();
+      this.callbacks.onAutoPlayChange?.(false, transient);
+      if (this.ready && this.node.preview_levels?.length) this.requestImageDraw();
+      return;
+    }
+    const run = { time: null };
+    this.autoPlayRun = run;
+    const advance = time => {
+      if (this.autoPlayRun !== run) return;
+      if (!this.ready || this.pointers.size) { this.setAutoPlay(false); return; }
+      const elapsed = Math.min(AUTO_PLAY_MAX_FRAME_MS, Math.max(0, time - (run.time ?? time)));
+      run.time = time;
+      // Keep the last painted camera while artwork loads. Existing handoff
+      // fades reproject themselves from the moving camera after commit.
+      // Updating time while waiting also prevents catch-up on its first frame.
+      if (elapsed && !this.zoomNavigation) {
+        try { this.zoom(16 ** (-elapsed * this.autoPlaySpeed / AUTO_PLAY_LEVEL_MS)); }
+        catch (error) { this.setAutoPlay(false); this.callbacks.onZoomNavigationError?.(error); }
+      }
+      if (this.autoPlayRun === run) run.frame = window.requestAnimationFrame(advance);
+    };
+    run.frame = window.requestAnimationFrame(advance);
+    this.callbacks.onAutoPlayChange?.(true, transient);
+  }
+  setAutoPlaySpeed(multiplier) {
+    if (Number.isFinite(multiplier)) this.autoPlaySpeed = Math.max(0.5, Math.min(3, multiplier));
   }
   isVisible(view, x, y, width, height) {
     return view.x + (x + width) * view.scale >= 0 && view.y + (y + height) * view.scale >= 0
@@ -530,16 +629,18 @@ export class MosaicViewer {
   drawLinkedTile(parent, tile, view = this.view, x = 0, y = 0, scale = 1, depth = 0) {
     const gallery = this.gallery;
     const child = gallery?.nodes[tile.child_id];
-    const image = gallery?.images.get(child);
-    if (!image) return false;
+    const preview = gallery?.images.get(child);
+    if (!preview) return false;
 
     const ratio = scale * tileToChildRatio(parent, child);
     const center = tileCenter(parent, tile);
     const width = child.width * ratio, height = child.height * ratio;
     const left = x + center.x * scale - width / 2, top = y + center.y * scale - height / 2;
-    if (depth && Math.max(width, height) * view.scale * this.dpr < 1) return false;
+    const projected = Math.max(width, height) * view.scale * this.dpr;
+    if (depth && projected < 1) return false;
     if (!this.isVisible(view, left, top, width, height)) return false;
 
+    const image = this.previewFor(child, Math.round(projected), preview);
     this.context.drawImage(image, left, top, width, height);
     // Include the destination's own links at the same projected size on either side of a handoff.
     if (depth < MAX_LINKED_TILE_DEPTH) {
@@ -549,15 +650,11 @@ export class MosaicViewer {
     }
     return true;
   }
-  drawTileMarks(tile, x, y, width, height, scale, selected) {
+  drawTileSelection(tile, x, y, width, height, scale, selected) {
+    if (tile !== selected || tile.child_id) return;
     const ctx = this.context;
-    if (this.overlay && tile.child_id) {
-      ctx.fillStyle = 'rgba(236, 64, 76, .055)'; ctx.fillRect(x, y, width, height);
-      ctx.strokeStyle = '#ff6872'; ctx.lineWidth = 1.5 / scale; ctx.setLineDash([6 / scale, 5 / scale]); ctx.strokeRect(x + 2 / scale, y + 2 / scale, width - 4 / scale, height - 4 / scale); ctx.setLineDash([]);
-      const size = Math.min(24 / scale, width / 4); ctx.fillStyle = '#e53e4d'; ctx.fillRect(x + 6 / scale, y + 6 / scale, size, size);
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 / scale; ctx.beginPath(); ctx.moveTo(x + 6 / scale + size * .25, y + 6 / scale + size / 2); ctx.lineTo(x + 6 / scale + size * .75, y + 6 / scale + size / 2); ctx.moveTo(x + 6 / scale + size / 2, y + 6 / scale + size * .25); ctx.lineTo(x + 6 / scale + size / 2, y + 6 / scale + size * .75); ctx.stroke();
-    }
-    if (tile === selected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 / scale; ctx.strokeRect(x + 1.5 / scale, y + 1.5 / scale, width - 3 / scale, height - 3 / scale); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 / scale;
+    ctx.strokeRect(x + 1.5 / scale, y + 1.5 / scale, width - 3 / scale, height - 3 / scale);
   }
   drawOutgoingChildDetails(parent, transition) {
     const ctx = this.context;
@@ -566,7 +663,7 @@ export class MosaicViewer {
     const center = tileCenter(parent, tile);
     const scale = ratio * this.view.scale;
     const width = node.width / node.grid, height = node.height / node.grid;
-    const showDetails = scale * node.width * this.dpr > image.naturalWidth * 1.15;
+    const showDetails = scale * node.width * this.dpr > this.detailEdge(node, image);
     ctx.save();
     ctx.translate(center.x - node.width * ratio / 2, center.y - node.height * ratio / 2);
     ctx.scale(ratio, ratio);
@@ -575,7 +672,7 @@ export class MosaicViewer {
       const x = cell.col * width, y = cell.row * height;
       const detail = showDetails && !cell.child_id && details.get(`${cell.row}:${cell.col}`)?.image;
       if (detail) ctx.drawImage(detail, x, y, width, height);
-      this.drawTileMarks(cell, x, y, width, height, scale, selected);
+      this.drawTileSelection(cell, x, y, width, height, scale, selected);
     }
     ctx.restore();
   }
@@ -585,17 +682,18 @@ export class MosaicViewer {
     // Reproject the parent from the current child camera, even if the gesture is still moving it.
     const view = mapTileViewport(this.view, node, this.node, tile, false);
     const width = node.width / node.grid, height = node.height / node.grid;
-    const showDetails = view.scale * node.width * this.dpr > image.naturalWidth * 1.15;
+    const projected = view.scale * node.width * this.dpr;
+    const showDetails = projected > this.detailEdge(node, image);
     ctx.save();
     ctx.translate(view.x, view.y); ctx.scale(view.scale, view.scale);
-    ctx.drawImage(image, 0, 0, node.width, node.height);
+    ctx.drawImage(this.previewFor(node, Math.round(projected), image), 0, 0, node.width, node.height);
     for (const cell of node.tiles) {
       const x = cell.col * width, y = cell.row * height;
       if (cell === tile || !this.isVisible(view, x, y, width, height)) continue;
       const linked = cell.child_id && this.drawLinkedTile(node, cell, view);
       const detail = showDetails && !linked && details.get(`${cell.row}:${cell.col}`)?.image;
       if (detail) ctx.drawImage(detail, x, y, width, height);
-      this.drawTileMarks(cell, x, y, width, height, view.scale, selected);
+      this.drawTileSelection(cell, x, y, width, height, view.scale, selected);
     }
     ctx.restore();
     // Fade the composed context as a whole, including native detail from the previous scene.
@@ -613,11 +711,13 @@ export class MosaicViewer {
     const entering = transition?.entering;
     const progress = transition?.progress ?? 1;
     const opacity = entering ? 1 : progress;
-    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    const projected = scale * node.width * this.dpr, detailEdge = this.detailEdge(node, this.image);
+    const preview = this.previewFor(node, Math.round(projected), this.image);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = node.preview_levels?.length ? 'medium' : 'high';
     if (entering) this.drawOutgoingParent(transition);
     ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
     ctx.globalAlpha = opacity;
-    ctx.drawImage(this.image, 0, 0, node.width, node.height);
+    ctx.drawImage(preview, 0, 0, node.width, node.height);
     const tw = node.width / node.grid, th = node.height / node.grid;
     const details = [];
     for (const tile of node.tiles || []) {
@@ -629,7 +729,7 @@ export class MosaicViewer {
       const linkedPreviewDrawn = tile.child_id && this.drawLinkedTile(node, tile);
       if (outgoingTile && linkedPreviewDrawn) this.drawOutgoingChildDetails(node, transition);
       ctx.globalAlpha = progress;
-      if (!linkedPreviewDrawn && tile.image && scale * node.width * (this.dpr || 1) > this.image.naturalWidth * 1.15) {
+      if (!linkedPreviewDrawn && tile.image && projected > detailEdge) {
         const key = `${tile.row}:${tile.col}`, cached = this.tileImages.get(key);
         details.push({ key, tile, distance: (x + (tx + tw / 2) * scale - this.width / 2) ** 2 + (y + (ty + th / 2) * scale - this.height / 2) ** 2 });
         if (cached?.image) {
@@ -637,20 +737,13 @@ export class MosaicViewer {
           this.tileImages.delete(key); this.tileImages.set(key, cached);
         }
       }
-      this.drawTileMarks(tile, tx, ty, tw, th, scale, this.selected);
-    }
-    if (entering) {
-      const parent = transition.node;
-      const ratio = tileToChildRatio(parent, node);
-      const width = parent.width / parent.grid / ratio, height = parent.height / parent.grid / ratio;
-      ctx.globalAlpha = 1 - progress;
-      this.drawTileMarks(transition.tile, (node.width - width) / 2, (node.height - height) / 2,
-        width, height, scale, transition.selected);
+      this.drawTileSelection(tile, tx, ty, tw, th, scale, this.selected);
     }
     // Rebuild the queue on each pan. A viewport larger than the cache uses its
     // nearest cells, retaining the preview outside that budget without churn.
     this.detailQueue = details.sort((a, b) => a.distance - b.distance).slice(0, DETAIL_IMAGE_LIMIT);
     this.detailKeys = new Set(this.detailQueue.map(detail => detail.key));
     ctx.restore(); this.loadDetails(); this.callbacks.onZoom?.(scale);
+    this.loadPreviewLevel(projected, detailEdge);
   }
 }

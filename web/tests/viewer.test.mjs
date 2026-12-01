@@ -87,7 +87,7 @@ test('manifest validation rejects mismatched labels and broken recursive links',
 async function rendererHarness({ width = 1000, height = 800, dpr = 1, bezel = 0, callbacks = {} } = {}) {
   const { MosaicViewer } = await import('../dist/viewer.js');
   const originals = { window: globalThis.window, Image: globalThis.Image, ResizeObserver: globalThis.ResizeObserver };
-  const loads = [], painted = [], draws = [], opacityDraws = [], erasures = [], states = [], detailErrors = [];
+  const loads = [], painted = [], draws = [], opacityDraws = [], erasures = [], strokes = [], states = [], detailErrors = [];
   const handlers = new Map(), frames = new Map(), size = { width, height };
   let frameId = 0;
   globalThis.window = { devicePixelRatio: dpr,
@@ -107,13 +107,14 @@ async function rendererHarness({ width = 1000, height = 800, dpr = 1, bezel = 0,
     if (name === 'fillRect') return () => {
       if (target.globalCompositeOperation === 'destination-out') erasures.push(target.globalAlpha);
     };
+    if (name === 'strokeRect') return () => strokes.push(target.strokeStyle);
     return target[name] ?? (() => {});
   } });
   const canvas = { getContext: () => context, addEventListener: (name, handler) => handlers.set(name, handler),
     getBoundingClientRect: () => ({ left: 17, top: 23, ...size }), focus() {}, setPointerCapture() {},
     classList: { add() {}, remove() {} }, parentElement: { getBoundingClientRect: () => ({ width: size.width + 2 * bezel, height: size.height + 2 * bezel }) } };
   const viewer = new MosaicViewer(canvas, { onState: state => states.push(state), onDetailError: () => detailErrors.push('error'), ...callbacks });
-  return { viewer, loads, painted, draws, opacityDraws, erasures, states, detailErrors,
+  return { viewer, loads, painted, draws, opacityDraws, erasures, strokes, states, detailErrors,
     stepFrame(timestamp) {
       const callbacks = [...frames.values()]; frames.clear();
       for (const callback of callbacks) callback(timestamp);
@@ -140,6 +141,47 @@ const repeatBase = { ...zoomParent, tiles: [repeatTile] };
 const repeatMosaics = { [repeatBase.id]: repeatBase, [zoomChild.id]: zoomChild };
 const repeatManifestURL = 'https://example.test/manifest.json';
 
+function zoomIntoLinkedTile(h, tile = zoomParentTile) {
+  const { viewer } = h, { node } = viewer;
+  const center = { x: (tile.col + 0.5) * node.width / node.grid, y: (tile.row + 0.5) * node.height / node.grid };
+  const scale = viewer.wholeImageFit().scale * node.grid * 1.05;
+  viewer.zoom(scale / viewer.view.scale, imageToScreen(center, viewer.view));
+}
+
+test('a link displays its preview without a marker or selection outline', async () => {
+  const h = await rendererHarness();
+  try {
+    const leaf = { row: 5, col: 10 };
+    const parent = { ...repeatBase, tiles: [repeatTile, leaf] };
+    const opening = h.viewer.open(parent, repeatManifestURL, 0, { ...repeatMosaics, [parent.id]: parent });
+    for (const image of h.loads) image.onload();
+    await opening;
+    assert.equal(h.draws.at(-1).image, h.loads[1]);
+    assert.deepEqual(h.strokes, [], 'the painted destination has no nested marker');
+    h.viewer.select(repeatTile);
+    assert.deepEqual(h.strokes, [], 'a linked cell remains unmarked when selected');
+    h.viewer.select(leaf);
+    assert.deepEqual(h.strokes, ['#fff']);
+    h.viewer.select(null);
+    assert.deepEqual(h.strokes, ['#fff']);
+  } finally { h.restore(); }
+});
+
+test('pointer zoom can reach the linked tile threshold when fit scale exceeds one half', async () => {
+  const h = await rendererHarness({ width: 6000, height: 6000, callbacks: {
+    onZoomNavigate: (direction, tile) => direction === 'in' ? { node: zoomChild, tile } : null
+  } });
+  try {
+    await openInteractionNode(h, zoomParent);
+    assert.ok(h.viewer.wholeImageFit().scale > 0.5);
+    const cursor = imageToScreen({ x: zoomSource.x + 256, y: zoomSource.y + 256 }, h.viewer.view);
+    h.dispatch('wheel', { ...canvasPoint(cursor), deltaY: -1800 });
+    assert.equal(h.loads.length, 2);
+    h.loads[1].onload(); await flushImages();
+    assert.equal(h.viewer.node.id, zoomChild.id);
+  } finally { h.restore(); }
+});
+
 test('zooming in fades the parent surroundings while keeping the child opaque', async () => {
   const h = await rendererHarness({ callbacks: {
     onZoomNavigate: direction => direction === 'in' ? { node: zoomChild, tile: repeatTile } : null
@@ -149,8 +191,7 @@ test('zooming in fades the parent surroundings while keeping the child opaque', 
     for (const image of h.loads) image.onload();
     await opening;
     const [parentImage, childImage] = h.loads;
-    h.viewer.setAutoZoom(true);
-    h.viewer.zoom(100);
+    zoomIntoLinkedTile(h, repeatTile);
     const firstChildFrame = h.opacityDraws.length;
     await flushImages();
     assert.equal(h.viewer.node, zoomChild);
@@ -178,8 +219,7 @@ test('reversing an inward handoff preserves the current parent opacity', async (
     const opening = h.viewer.open(repeatBase, repeatManifestURL, 0, repeatMosaics);
     for (const image of h.loads) image.onload();
     await opening;
-    h.viewer.setAutoZoom(true);
-    h.viewer.zoom(100);
+    zoomIntoLinkedTile(h, repeatTile);
     await flushImages();
     h.stepFrame(performance.now() + 70);
     const opacity = 1 - h.erasures.at(-1);
@@ -204,7 +244,6 @@ test('zooming out keeps the child opaque while revealing the parent across frame
   try {
     const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, repeatMosaics);
     h.loads[0].onload(); await opening;
-    h.viewer.setAutoZoom(true);
     h.viewer.zoom(0.7);
     h.loads[1].onload(); await flushImages();
     const [childImage, parentImage] = h.loads;
@@ -249,7 +288,7 @@ test('Fit settles an outward reveal before showing the centered parent', async (
 });
 
 test('an ordinary expandable tile paints the destination and its own nested mosaic before entry', async () => {
-  const deepTile = { row: 1, col: 2, child_id: 'deep-mosaic', image: 'original-deep.webp' };
+  const deepTile = { row: 4, col: 5, child_id: 'deep-mosaic', image: 'original-deep.webp' };
   const destination = { ...zoomChild, tiles: [deepTile] };
   const deep = { ...zoomChild, id: 'deep-mosaic', preview: 'deep.webp' };
   const mosaics = { [zoomParent.id]: zoomParent, [destination.id]: destination, [deep.id]: deep };
@@ -263,18 +302,17 @@ test('an ordinary expandable tile paints the destination and its own nested mosa
     await opening;
     const [parentImage, childImage, deepImage] = h.loads;
     const childRect = { image: childImage, rect: [zoomSource.x, zoomSource.y, 512, 512] };
-    const nestedRect = { image: deepImage, rect: [zoomSource.x + 64, zoomSource.y + 32, 32, 32] };
+    const nestedRect = { image: deepImage, rect: [zoomSource.x + 160, zoomSource.y + 128, 32, 32] };
     assert.deepEqual(h.draws.slice(-3), [{ image: parentImage, rect: [0, 0, 8192, 8192] }, childRect, nestedRect]);
 
-    h.viewer.setAutoZoom(true);
-    h.viewer.zoom(100);
+    zoomIntoLinkedTile(h);
     const { x, y, scale } = h.viewer.view;
     const aperture = nestedRect.rect.map((value, i) => value * scale + (i === 0 ? x : i === 1 ? y : 0));
     await flushImages();
     assert.equal(h.viewer.node.id, destination.id);
     assert.deepEqual(h.draws.slice(-2), [
       { image: childImage, rect: [0, 0, 8192, 8192] },
-      { image: deepImage, rect: [1024, 512, 512, 512] }
+      { image: deepImage, rect: [2560, 2048, 512, 512] }
     ]);
     const view = h.viewer.view;
     const inside = h.draws.at(-1).rect.map((value, i) => value * view.scale + (i === 0 ? view.x : i === 1 ? view.y : 0));
@@ -303,8 +341,7 @@ test('the repeat cell paints its destination at fit and reuses the same image th
     const cell = { image: destination, rect: [zoomSource.x, zoomSource.y, 512, 512] };
     assert.deepEqual(h.draws.at(-1), cell);
 
-    h.viewer.setAutoZoom(true);
-    h.viewer.zoom(100);
+    zoomIntoLinkedTile(h, repeatTile);
     assert.deepEqual(h.draws.at(-1), cell, 'the original detail tile never replaces the destination image');
     await flushImages();
     assert.equal(h.loads.length, 2, 'zooming in reuses the already displayed image');
@@ -317,6 +354,76 @@ test('the repeat cell paints its destination at fit and reuses the same image th
     assert.equal(h.loads.length, 2, 'zooming out reuses both decoded mosaics');
     assert.equal(h.viewer.node.id, repeatBase.id);
     assert.deepEqual(h.draws.at(-1), cell);
+  } finally { h.restore(); }
+});
+
+test('responsive previews render before optional upgrades and preserve the linked image on entry', async () => {
+  const parentLevels = [{ width: 1024, image: 'parent-1024.webp' }, { width: 2048, image: 'parent-2048.webp' }];
+  const childLevels = [{ width: 1024, image: 'child-1024.webp' }, { width: 2048, image: 'child-2048.webp' }];
+  const parent = { ...repeatBase, preview_levels: parentLevels };
+  const child = { ...zoomChild, preview_levels: childLevels };
+  const nodes = { [parent.id]: parent, [child.id]: child };
+  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
+    return direction === 'in' ? { node: child, tile } : null;
+  } } });
+  const requested = () => h.loads.map(image => new URL(image.src).pathname);
+  try {
+    const opening = h.viewer.open(parent, repeatManifestURL, 0, nodes);
+    assert.deepEqual(requested(), ['/parent.webp', '/child.webp']);
+    for (const image of h.loads) { image.naturalWidth = 512; image.onload(); }
+    await opening;
+    assert.equal(h.viewer.ready, true);
+    assert.deepEqual(requested(), ['/parent.webp', '/child.webp', '/parent-1024.webp']);
+    const [base, linked, sharper] = h.loads;
+    assert.deepEqual(h.draws.slice(-2).map(draw => draw.image), [base, linked]);
+
+    sharper.naturalWidth = 1024; sharper.onload();
+    await flushImages();
+    h.stepFrame(performance.now() + 20);
+    assert.deepEqual(h.draws.slice(-2).map(draw => draw.image), [sharper, linked]);
+
+    zoomIntoLinkedTile(h, repeatTile);
+    assert.equal(h.draws.at(-1).image, linked);
+    await flushImages();
+    assert.equal(h.viewer.node, child);
+    assert.equal(h.draws.at(-1).image, linked);
+    assert.ok(!requested().includes('/parent-2048.webp'), 'native detail handles extreme zoom');
+  } finally { h.restore(); }
+});
+
+test('responsive previews avoid loading native packs at Fit on high-DPI screens', async () => {
+  const h = await rendererHarness({ dpr: 2 });
+  const node = { ...largeNode('responsive'), preview_levels: [
+    { width: 1024, image: '1024.webp' }, { width: 2048, image: '2048.webp' }
+  ] };
+  let detailsRequested = 0;
+  h.viewer.loadTile = () => { detailsRequested++; return new Promise(() => {}); };
+  try {
+    const opening = h.viewer.open(node, repeatManifestURL, 4, { [node.id]: node });
+    h.loads[0].naturalWidth = 512; h.loads[0].onload();
+    await opening;
+    assert.equal(h.viewer.ready, true);
+    assert.equal(detailsRequested, 0);
+    assert.equal(new URL(h.loads.at(-1).src).pathname, '/2048.webp');
+    h.viewer.zoom(2);
+    assert.ok(detailsRequested > 0, 'native detail is still available when zoomed');
+  } finally { h.restore(); }
+});
+
+test('auto play starts with the medium preview tier at high-DPI Fit', async () => {
+  const h = await rendererHarness({ dpr: 2, callbacks: {
+    onState: state => { if (state === 'ready') h.viewer.setAutoPlay(true); },
+    onZoomNavigate: () => null
+  } });
+  const node = { ...zoomChild, preview_levels: [
+    { width: 1024, image: '1024.webp' }, { width: 2048, image: '2048.webp' }
+  ] };
+  try {
+    const opening = h.viewer.open(node, repeatManifestURL, 0, { [node.id]: node });
+    h.loads[0].naturalWidth = 512; h.loads[0].onload();
+    await opening;
+    assert.equal(h.viewer.autoPlay, true);
+    assert.deepEqual(h.loads.map(image => new URL(image.src).pathname), ['/child.webp', '/1024.webp']);
   } finally { h.restore(); }
 });
 
@@ -376,68 +483,24 @@ test('small wheel steps from Fit keep a stationary cursor on the expandable tile
   } finally { h.restore(); }
 });
 
-test('auto zoom centers an offscreen linked tile and enters it from an unrelated pointer position', async () => {
-  const h = await rendererHarness({ callbacks: { onZoomNavigate(direction, tile) {
-    assert.equal(direction, 'in'); assert.equal(tile, zoomParentTile);
-    return { node: zoomChild, tile };
-  } } });
+test('manual wheel keeps its pointer anchor when a different linked tile is selected', async () => {
+  const h = await rendererHarness({ callbacks: {
+    onZoomNavigate() { throw new Error('an unrelated pointer must not enter a linked tile'); }
+  } });
   try {
     await openInteractionNode(h, zoomParent);
     h.viewer.view = { scale: 1.3, x: 0, y: 0 };
-    const wheel = { ...canvasPoint({ x: 80, y: 130 }), deltaY: -120 };
-    h.dispatch('wheel', wheel);
-    assert.equal(h.loads.length, 1, 'pointer zoom does not enter from an unlinked area');
-    h.viewer.setAutoZoom(true);
-    h.dispatch('wheel', wheel);
-    assert.equal(h.loads.length, 2);
-    h.loads.at(-1).onload(); await flushImages();
-    assert.equal(h.viewer.node.id, zoomChild.id);
-    assert.deepEqual(imageToScreen({ x: 4096, y: 4096 }, h.viewer.view), { x: 500, y: 400 });
+    h.viewer.select(zoomParentTile);
+    const cursor = { x: 80, y: 130 };
+    const anchor = screenToImage(cursor, h.viewer.view);
+    for (let step = 0; step < 3; step++) h.dispatch('wheel', { ...canvasPoint(cursor), deltaY: -120 });
+    assert.equal(h.loads.length, 1);
+    const imagePoint = screenToImage(cursor, h.viewer.view);
+    assert.ok(Math.hypot(imagePoint.x - anchor.x, imagePoint.y - anchor.y) < 1e-8);
   } finally { h.restore(); }
 });
 
-test('auto zoom leaves the whole image centered at fit and follows a diagonal path into the same crop', async () => {
-  const h = await rendererHarness({ bezel: 1, callbacks: { onZoomNavigate: (_direction, tile) => ({ node: zoomChild, tile }) } });
-  try {
-    await openInteractionNode(h, zoomParent);
-    const canvasCenter = { x: 500, y: 400 };
-    const tileCenter = { x: zoomSource.x + 256, y: zoomSource.y + 256 };
-    assert.deepEqual(imageToScreen({ x: 4096, y: 4096 }, h.viewer.view), canvasCenter);
-    const start = imageToScreen(tileCenter, h.viewer.view);
-    h.viewer.setAutoZoom(true);
-    assert.deepEqual(imageToScreen(tileCenter, h.viewer.view), start);
-
-    const wheel = { ...canvasPoint({ x: 70, y: 710 }), deltaY: -28 };
-    let previous = start;
-    for (let step = 0; step < 65 && h.loads.length === 1; step++) {
-      h.dispatch('wheel', wheel);
-      const point = imageToScreen(tileCenter, h.viewer.view);
-      assert.ok(Math.abs(point.x - canvasCenter.x) < Math.abs(previous.x - canvasCenter.x));
-      assert.ok(Math.abs(point.y - canvasCenter.y) < Math.abs(previous.y - canvasCenter.y));
-      if (step === 0) {
-        assert.ok(Math.abs(point.x - canvasCenter.x) > Math.abs(start.x - canvasCenter.x) * 0.9);
-        assert.ok(Math.abs(point.y - canvasCenter.y) > Math.abs(start.y - canvasCenter.y) * 0.9);
-      }
-      previous = point;
-    }
-    assert.equal(h.loads.length, 2);
-    const crop = imageToScreen(zoomSource, h.viewer.view);
-    const cropScale = h.viewer.view.scale;
-    h.loads.at(-1).onload(); await flushImages();
-    assert.equal(h.viewer.node.id, zoomChild.id);
-    assert.ok(Math.hypot(h.viewer.view.x - crop.x, h.viewer.view.y - crop.y) < 1e-8);
-    assert.equal(h.viewer.view.scale, cropScale / 16);
-    const center = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
-    assert.ok(Math.hypot(center.x - canvasCenter.x, center.y - canvasCenter.y) < 1e-8);
-    h.setSize(1100, 900);
-    h.viewer.resize();
-    const resizedCenter = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
-    assert.ok(Math.hypot(resizedCenter.x - 550, resizedCenter.y - 450) < 1e-8);
-    assert.equal(h.viewer.view.scale, cropScale / 16);
-  } finally { h.restore(); }
-});
-
-test('auto zoom honors a selected link and cancels its pending handoff when disabled', async () => {
+test('Fit cancels a pending pointer-anchored handoff', async () => {
   const selectedTile = { row: 5, col: 7, child_id: zoomChild.id };
   const h = await rendererHarness({ callbacks: { onZoomNavigate(_direction, tile) {
     assert.equal(tile, selectedTile);
@@ -445,42 +508,37 @@ test('auto zoom honors a selected link and cancels its pending handoff when disa
   } } });
   try {
     await openInteractionNode(h, { ...zoomParent, tiles: [zoomParentTile, selectedTile] });
-    h.viewer.select(selectedTile);
-    h.viewer.setAutoZoom(true);
-    h.viewer.zoom(100, { x: 50, y: 50 });
+    zoomIntoLinkedTile(h, selectedTile);
     assert.equal(h.loads.length, 2);
     const preview = h.loads.at(-1);
-    h.viewer.setAutoZoom(false);
+    h.viewer.fit();
     assert.equal(preview.src, '');
     await flushImages();
+    assert.deepEqual(h.viewer.view, h.viewer.wholeImageFit());
     assert.equal(h.viewer.node.id, zoomParent.id);
   } finally { h.restore(); }
 });
 
-test('auto zoom out reveals the parent tile around the canvas center', async () => {
+test('manual outward handoff maps the child center to the same screen point without recentering', async () => {
   const h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
     assert.equal(direction, 'out');
     return { node: zoomParent, tile: zoomParentTile };
   } } });
   try {
     await openInteractionNode(h, zoomChild);
-    h.viewer.setAutoZoom(true);
-    h.dispatch('wheel', { ...canvasPoint({ x: 40, y: 90 }), deltaY: 180 });
+    const cursor = { x: 160, y: 150 };
+    const anchor = screenToImage(cursor, h.viewer.view);
+    h.dispatch('wheel', { ...canvasPoint(cursor), deltaY: 180 });
     assert.equal(h.loads.length, 2);
+    const imagePoint = screenToImage(cursor, h.viewer.view);
+    assert.ok(Math.hypot(imagePoint.x - anchor.x, imagePoint.y - anchor.y) < 1e-8);
+    const centerBefore = imageToScreen({ x: 4096, y: 4096 }, h.viewer.view);
+    assert.notDeepEqual(centerBefore, { x: 500, y: 400 });
     h.loads.at(-1).onload(); await flushImages();
     assert.equal(h.viewer.node.id, zoomParent.id);
-    const center = imageToScreen({ x: zoomSource.x + 256, y: zoomSource.y + 256 }, h.viewer.view);
-    assert.ok(Math.abs(center.x - 500) < 1e-8 && Math.abs(center.y - 400) < 1e-8);
-    const fit = h.viewer.wholeImageFit();
-    const wholeCenter = { x: 4096, y: 4096 };
-    const initial = imageToScreen(wholeCenter, h.viewer.view);
-    h.viewer.zoom(0.82, { x: 40, y: 90 });
-    const midway = imageToScreen(wholeCenter, h.viewer.view);
-    assert.ok(Math.abs(midway.x - 500) < Math.abs(initial.x - 500));
-    assert.ok(Math.abs(midway.y - 400) < Math.abs(initial.y - 400));
-    h.viewer.zoom(fit.scale * 0.6 / h.viewer.view.scale, { x: 40, y: 90 });
-    assert.deepEqual(h.viewer.view, fit);
-    assert.equal(h.loads.length, 2, 'zooming past fit shows the centered whole image before another handoff');
+    const centerAfter = imageToScreen({ x: zoomSource.x + 256, y: zoomSource.y + 256 }, h.viewer.view);
+    assert.ok(Math.hypot(centerAfter.x - centerBefore.x, centerAfter.y - centerBefore.y) < 1e-8);
+    assert.deepEqual(h.strokes, []);
   } finally { h.restore(); }
 });
 
@@ -919,5 +977,265 @@ test('a viewport showing more cells than cache capacity settles without repeated
     const before = h.loads.length;
     h.viewer.draw(); await flushImages();
     assert.equal(h.loads.length, before, 'a stationary large viewport must not churn the cache');
+  } finally { h.restore(); }
+});
+
+const runPlaybackFrames = (h, start, duration, fps = 60) => {
+  const count = Math.round(duration / 1000 * fps);
+  for (let i = 1; i <= count; i++) h.stepFrame(start + duration * i / count);
+};
+
+test('Auto play defaults off and silently waits for a ready scene', async () => {
+  const changes = [], h = await rendererHarness({ callbacks: { onAutoPlayChange: value => changes.push(value), onZoomNavigate: () => null } });
+  try {
+    assert.equal(h.viewer.autoPlay, false);
+    assert.equal(h.viewer.autoPlaySpeed, 1);
+    h.viewer.setAutoPlay(true);
+    assert.deepEqual(changes, []);
+    await openInteractionNode(h, zoomChild);
+    const camera = { ...h.viewer.view };
+    h.stepFrame(1000);
+    assert.deepEqual(h.viewer.view, camera);
+    assert.deepEqual(changes, []);
+  } finally { h.restore(); }
+});
+
+test('Auto play uses elapsed time for a centered 16x outward level in four seconds at different frame rates', async () => {
+  for (const fps of [30, 120]) {
+    const changes = [], h = await rendererHarness({ callbacks: { onAutoPlayChange: value => changes.push(value), onZoomNavigate: () => null } });
+    try {
+      await openInteractionNode(h, zoomChild);
+      const fit = h.viewer.wholeImageFit();
+      h.viewer.view = { scale: fit.scale * 16, x: -1350, y: -720 };
+      const initial = { ...h.viewer.view };
+      h.viewer.setAutoPlay(true);
+      assert.deepEqual(h.viewer.view, initial, 'starting playback does not jump the camera');
+      h.stepFrame(0);
+      runPlaybackFrames(h, 0, 2000, fps);
+      assert.ok(Math.abs(h.viewer.view.scale - fit.scale * 4) < 1e-8);
+      assert.ok(Math.abs(h.viewer.view.x - fit.x) < Math.abs(initial.x - fit.x));
+      runPlaybackFrames(h, 2000, 2000, fps);
+      assert.ok(Math.abs(h.viewer.view.scale - fit.scale) < 1e-8);
+      assert.ok(Math.abs(h.viewer.view.x - fit.x) < 1e-8 && Math.abs(h.viewer.view.y - fit.y) < 1e-8);
+      assert.deepEqual(changes, [true]);
+    } finally { h.restore(); }
+  }
+});
+
+test('Auto play speed changes apply without restarting and stay within 0.5x to 3x', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: () => null } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlaySpeed(99); assert.equal(h.viewer.autoPlaySpeed, 3);
+    h.viewer.setAutoPlaySpeed(0.1); assert.equal(h.viewer.autoPlaySpeed, 0.5);
+    h.viewer.setAutoPlaySpeed(NaN); assert.equal(h.viewer.autoPlaySpeed, 0.5);
+    assert.equal(h.viewer.autoPlay, false);
+    h.viewer.setAutoPlaySpeed(2);
+    const fit = h.viewer.wholeImageFit();
+    h.viewer.view = h.viewer.centeredView(fit.scale * 16);
+    h.viewer.setAutoPlay(true); h.stepFrame(0);
+    runPlaybackFrames(h, 0, 1000);
+    assert.ok(Math.abs(h.viewer.view.scale - fit.scale * 4) < 1e-8);
+    h.viewer.setAutoPlaySpeed(0.5);
+    runPlaybackFrames(h, 1000, 1000);
+    assert.ok(Math.abs(h.viewer.view.scale - fit.scale * 4 / Math.SQRT2) < 1e-8);
+  } finally { h.restore(); }
+});
+
+test('Auto play caps a background-tab frame gap instead of jumping a whole level', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: () => null } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.view = h.viewer.centeredView(h.viewer.wholeImageFit().scale * 16);
+    const before = h.viewer.view.scale;
+    h.viewer.setAutoPlay(true); h.stepFrame(0); h.stepFrame(300000);
+    assert.ok(h.viewer.view.scale < before && h.viewer.view.scale > before * 0.9);
+    assert.ok(Math.abs(h.viewer.view.scale / before - 16 ** (-0.1 / 4)) < 1e-10);
+  } finally { h.restore(); }
+});
+
+test('Auto play waits for async parent artwork then keeps moving through its reveal without catch-up', async () => {
+  const commits = [], h = await rendererHarness({ callbacks: { onZoomNavigate(direction) {
+    assert.equal(direction, 'out');
+    return { node: repeatBase, tile: repeatTile, commit: () => commits.push('parent') };
+  } } });
+  try {
+    const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, repeatMosaics);
+    h.loads[0].onload(); await opening;
+    const start = performance.now();
+    h.viewer.setAutoPlay(true); h.stepFrame(start);
+    for (let i = 1; i <= 3; i++) h.stepFrame(start + i * 100);
+    assert.equal(h.loads.length, 2);
+    const waiting = { ...h.viewer.view };
+    for (let i = 4; i <= 8; i++) h.stepFrame(start + i * 100);
+    assert.deepEqual(h.viewer.view, waiting, 'pending navigation freezes the outgoing camera');
+    assert.deepEqual(commits, []);
+    h.loads[1].onload(); await flushImages();
+    assert.equal(h.viewer.node, repeatBase);
+    assert.deepEqual(commits, ['parent']);
+    const mapped = { ...h.viewer.view };
+    assert.ok(h.viewer.zoomTransition, 'the existing seamless reveal is retained');
+    h.stepFrame(start + 816);
+    assert.ok(Math.abs(h.viewer.view.scale / mapped.scale - 16 ** (-0.016 / 4)) < 1e-9);
+    const revealed = { ...h.viewer.view };
+    h.stepFrame(start + 832);
+    assert.ok(Math.abs(h.viewer.view.scale / revealed.scale - 16 ** (-0.016 / 4)) < 1e-9);
+    assert.equal(h.viewer.autoPlay, true);
+  } finally { h.restore(); }
+});
+
+test('pausing Auto play cancels a pending autonomous handoff and emits one state change', async () => {
+  const commits = [], changes = [], h = await rendererHarness({ callbacks: {
+    onZoomNavigate: () => ({ node: zoomParent, tile: zoomParentTile, commit: () => commits.push('parent') }),
+    onAutoPlayChange: value => changes.push(value)
+  } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlay(true); h.stepFrame(0);
+    for (let i = 1; i <= 3; i++) h.stepFrame(i * 100);
+    assert.equal(h.loads.length, 2);
+    const pending = h.loads[1], lateLoad = pending.onload;
+    const camera = { ...h.viewer.view };
+    h.viewer.setAutoPlay(false); h.viewer.setAutoPlay(false);
+    assert.equal(pending.src, '');
+    lateLoad(); await flushImages(); h.stepFrame(1000);
+    assert.deepEqual(commits, []);
+    assert.equal(h.viewer.node.id, zoomChild.id);
+    assert.deepEqual(h.viewer.view, camera);
+    assert.deepEqual(changes, [true, false]);
+  } finally { h.restore(); }
+});
+
+test('manual canvas wheel, pointer, click, double-click and keyboard input pauses Auto play', async () => {
+  for (const [event, values] of [['wheel', { deltaY: 1 }], ['pointerdown', { pointerId: 1 }], ['click', { detail: 1 }], ['dblclick', {}], ['keydown', { key: 'ArrowLeft' }]]) {
+    const changes = [], h = await rendererHarness({ callbacks: { onZoomNavigate: () => null, onAutoPlayChange: value => changes.push(value) } });
+    try {
+      await openInteractionNode(h, zoomChild);
+      h.viewer.setAutoPlay(true); h.stepFrame(0);
+      h.dispatch(event, values);
+      assert.equal(h.viewer.autoPlay, false, event);
+      const camera = { ...h.viewer.view };
+      h.stepFrame(1000); assert.deepEqual(h.viewer.view, camera, event);
+      assert.deepEqual(changes, [true, false], event);
+    } finally { h.restore(); }
+  }
+});
+
+test('Auto play pauses when its parent preview fails and does not retry autonomously', async () => {
+  const changes = [], errors = [], h = await rendererHarness({ callbacks: {
+    onZoomNavigate: () => ({ node: zoomParent, tile: zoomParentTile }),
+    onZoomNavigationError: error => errors.push(error), onAutoPlayChange: value => changes.push(value)
+  } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlay(true); h.stepFrame(0);
+    for (let i = 1; i <= 3; i++) h.stepFrame(i * 100);
+    h.loads[1].onerror(); await flushImages();
+    assert.equal(h.viewer.autoPlay, false);
+    assert.deepEqual(changes, [true, false]);
+    assert.equal(errors.length, 1);
+    const camera = { ...h.viewer.view };
+    h.stepFrame(1000); assert.deepEqual(h.viewer.view, camera);
+    assert.equal(h.loads.length, 2);
+  } finally { h.restore(); }
+});
+
+test('clear and open pause Auto play and a failed replacement image leaves playback off', async () => {
+  const changes = [], h = await rendererHarness({ callbacks: { onZoomNavigate: () => null, onAutoPlayChange: value => changes.push(value) } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlay(true); h.viewer.clear();
+    assert.equal(h.viewer.autoPlay, false); assert.deepEqual(changes, [true, false]);
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlay(true);
+    const opening = h.viewer.open({ ...zoomParent, preview: 'missing.webp' }, repeatManifestURL);
+    assert.equal(h.viewer.autoPlay, false);
+    h.loads.at(-1).onerror(); await opening;
+    h.viewer.setAutoPlay(true);
+    assert.equal(h.viewer.autoPlay, false);
+    assert.deepEqual(changes, [true, false, true, false]);
+  } finally { h.restore(); }
+});
+
+test('Auto play stops once at a terminal root without a parent destination', async () => {
+  const changes = [], requests = [], h = await rendererHarness({ callbacks: {
+    onZoomNavigate: direction => { requests.push(direction); return null; },
+    onAutoPlayChange: value => changes.push(value)
+  } });
+  try {
+    await openInteractionNode(h, zoomChild);
+    h.viewer.setAutoPlay(true); h.stepFrame(0);
+    for (let i = 1; i <= 3; i++) h.stepFrame(i * 100);
+    assert.equal(h.viewer.autoPlay, false);
+    assert.deepEqual(requests, ['out']);
+    assert.deepEqual(changes, [true, false]);
+    const camera = { ...h.viewer.view };
+    h.stepFrame(2000); assert.deepEqual(h.viewer.view, camera);
+    assert.deepEqual(requests, ['out']);
+  } finally { h.restore(); }
+});
+
+test('an optional native-detail image failure keeps Auto play active and reports its fallback', async () => {
+  const changes = [], h = await rendererHarness({ callbacks: {
+    onZoomNavigate: () => null, onAutoPlayChange: value => changes.push(value)
+  } });
+  try {
+    const tile = { row: 8, col: 8, image: 'detail.avif' };
+    await openInteractionNode(h, { ...zoomChild, tiles: [tile] });
+    h.viewer.view = h.viewer.centeredView(h.viewer.wholeImageFit().scale * 16);
+    h.viewer.draw();
+    assert.equal(h.loads.length, 2);
+    h.viewer.setAutoPlay(true);
+    h.loads[1].onerror(); await flushImages();
+    assert.equal(h.viewer.autoPlay, true);
+    assert.deepEqual(changes, [true]);
+    assert.deepEqual(h.detailErrors, ['error']);
+    assert.equal(h.viewer.ready, true, 'the current preview remains available');
+  } finally { h.restore(); }
+});
+
+test('a missing optional linked overview keeps Auto play active after a successful parent handoff', async () => {
+  const missing = { ...zoomChild, id: 'optional-missing', preview: 'optional.webp' };
+  const parent = { ...zoomParent, tiles: [zoomParentTile, { row: 1, col: 2, child_id: missing.id }] };
+  const nodes = { [parent.id]: parent, [zoomChild.id]: zoomChild, [missing.id]: missing };
+  const changes = [], h = await rendererHarness({ callbacks: {
+    onZoomNavigate: () => ({ node: parent, tile: zoomParentTile }),
+    onAutoPlayChange: value => changes.push(value)
+  } });
+  try {
+    const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, nodes);
+    h.loads[0].onload(); await opening;
+    h.viewer.setAutoPlay(true); h.stepFrame(0);
+    for (let i = 1; i <= 3; i++) h.stepFrame(i * 100);
+    assert.equal(h.loads.length, 3);
+    h.loads[1].onload(); h.loads[2].onerror(); await flushImages(); await flushImages();
+    assert.equal(h.viewer.node, parent);
+    assert.equal(h.viewer.autoPlay, true);
+    assert.deepEqual(changes, [true]);
+    assert.deepEqual(h.detailErrors, ['error']);
+    const before = h.viewer.view.scale;
+    h.stepFrame(316);
+    assert.ok(h.viewer.view.scale < before);
+  } finally { h.restore(); }
+});
+
+test('Auto play shares each reveal render and keeps intermediate opacity after delayed frames', async () => {
+  const h = await rendererHarness({ callbacks: { onZoomNavigate: () => null } });
+  try {
+    const opening = h.viewer.open(zoomChild, repeatManifestURL, 0, repeatMosaics);
+    h.loads[0].onload(); await opening;
+    h.viewer.setAutoPlay(true);
+    const start = performance.now(); h.stepFrame(start);
+    const handoff = h.viewer.navigateZoom(false, { node: repeatBase, tile: repeatTile });
+    h.loads[1].onload(); await handoff;
+    const before = h.draws.length, scale = h.viewer.view.scale;
+    h.stepFrame(start + 250);
+    assert.ok(h.viewer.view.scale < scale, 'camera movement continues during the fade');
+    assert.equal(h.draws.length - before, 2, 'one parent/child render serves both RAF callbacks');
+    assert.ok(h.viewer.zoomTransition?.progress > 0 && h.viewer.zoomTransition.progress < 1, 'a late first RAF still reveals an intermediate opacity');
+    h.stepFrame(start + 500);
+    assert.ok(h.viewer.zoomTransition?.progress > 0 && h.viewer.zoomTransition.progress < 1);
+    h.stepFrame(start + 750);
+    assert.equal(h.viewer.zoomTransition, null);
   } finally { h.restore(); }
 });
