@@ -2,7 +2,19 @@
 
 A Pokémon photomosaic generator and an interactive Pokédex. A Charizard is made of Charmeleon tiles; selected tiles open into Charmeleon mosaics made of Charmander. The same sparse-tree format supports other evolution paths and branches.
 
-The Pokédex lists the 151 original Pokémon. The 126 species on two- or three-stage Gen I evolution paths open 16×16 PhotoQuilt mosaics. Zoom into marked tiles to follow the evolution cycle, and zoom out to reverse the transition. [Live Pokédex](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site)
+The Pokédex covers 126 Gen I Pokémon plus MissingNo. Marvédex links five hero mosaics in a loop. Zoom into a linked tile to reveal the next mosaic, or use Auto play to zoom outward at an adjustable speed.
+
+[Open Pokédex](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site/?dex=pokemon) · [Open Marvédex](https://pokemon-evolution-atlas.hugeson0235.chatgpt.site/?dex=marvel)
+
+## Demo
+
+[Watch the 21-second demo (MP4)](docs/demo/evolution-atlas.mp4)
+
+![Pokédex showing the Bulbasaur photomosaic, its evolution line, and the Kanto index](docs/demo/pokedex.webp)
+
+![Marvédex showing the Spider-Man photomosaic and the five-entry Hero index](docs/demo/marvedex.webp)
+
+[View a close-up of the Charmander tiles that make up Charmeleon](docs/demo/pokedex-nested-detail.webp).
 
 ## Repository setup
 
