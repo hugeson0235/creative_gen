@@ -296,9 +296,6 @@ function renderContext() {
   }));
 
   const height = profile?.height_dm, weight = profile?.weight_hg;
-  const ageQualifier = profile?.measurement_age == null ? '' : ` at age ${profile.measurement_age}`;
-  $('height-stat').querySelector('dt').textContent = `Height${ageQualifier}`;
-  $('weight-stat').querySelector('dt').textContent = `Weight${ageQualifier}`;
   $('species-stats').hidden = !Number.isFinite(height) && !Number.isFinite(weight);
   $('height-stat').hidden = !Number.isFinite(height);
   $('weight-stat').hidden = !Number.isFinite(weight);
@@ -587,10 +584,10 @@ async function loadCatalog() {
     if (!marvel) {
       entries.push(missingNo);
       speciesByName.set(missingNo.name, missingNo);
-      // The Wall Street Journal reported these measurements from Huang's junior table-tennis years.
+      // Rounded adult estimates for Jensen Huang.
       profiles[missingNo.id] = {
         art: 'art/missingno-sprite.png', genus: 'Legendary Pokémon',
-        measurement_age: 14, height_dm: 16, weight_hg: 476
+        height_dm: 17, weight_hg: 700
       };
       gallery.push({ species: missingNo.name, method: 'image', manifest: 'gallery/missingno/image/manifest.json' });
     }
