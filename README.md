@@ -1,3 +1,7 @@
+<h1 align="center">Recursive Photomosaic</h1>
+
+<p align="center">KAIST AIC313 CreativeGen Project, Fall 2026 · Team 01</p>
+
 <p align="center">
   <a href="https://pokemon-evolution-atlas.hugeson0235.chatgpt.site/?dex=pokemon"><img src="docs/demo/pokedex-logo.png" width="46%" alt="Open Pokédex"></a>
   &nbsp;
