@@ -21,8 +21,6 @@ from pokemon_mosaic.core import MODEL_ID, MODEL_REVISION, atomic_json, file_sha2
 UPSTREAM = ROOT / 'PhotoQuilt'
 SOURCE = UPSTREAM / 'sd21/run_sd21_mosaic.py'
 UPSTREAM_COMMIT = '60a1b1a3b95f00f47d2c5a82caa9c5976c693194'
-REFERENCE_MODEL = 'Manojb/stable-diffusion-2-1-base'
-REFERENCE_REVISION = '0094d483a120f3f33dafbd187ea4aa60d10de75c'
 RECIPE = ROOT / 'recipes/gallery-v4-nested16.json'
 SELECTION = ROOT / 'runs/photoquilt-finetuned'
 UPSTREAM_DEFAULTS = {
@@ -305,8 +303,6 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
     spec = importlib.util.spec_from_file_location('official_photoquilt_sd21', SOURCE)
     upstream = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(upstream)
-    if upstream.DEFAULT_MODEL != REFERENCE_MODEL:
-        raise RuntimeError('The upstream reference model changed')
     base_scheduler_config = Path(hf_hub_download(
         MODEL_ID, 'scheduler/scheduler_config.json',
         revision=MODEL_REVISION, local_files_only=True,
@@ -317,8 +313,8 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
     class PokemonPipeline(StableDiffusionPipeline):
         @classmethod
         def from_pretrained(cls, name, **kwargs):
-            if name != REFERENCE_MODEL:
-                raise RuntimeError('Unexpected PhotoQuilt reference model')
+            if name != MODEL_ID:
+                raise RuntimeError('PhotoQuilt must use the pinned SD2 base pipeline')
             loading = {'subfolder': 'unet', 'use_safetensors': True,
                        'local_files_only': True, 'torch_dtype': kwargs['torch_dtype']}
             if full_model is not None:
@@ -336,7 +332,7 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
             else:
                 unet = UNet2DConditionModel.from_pretrained(MODEL_ID, revision=MODEL_REVISION, variant='fp16', **loading)
             pipe = StableDiffusionPipeline.from_pretrained(
-                name, revision=REFERENCE_REVISION, variant='fp16', use_safetensors=True,
+                name, revision=MODEL_REVISION, variant='fp16', use_safetensors=True,
                 local_files_only=True, unet=unet, **kwargs,
             )
             # The official scheduler remains in the pipeline. Its effective
@@ -354,7 +350,7 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
                 or not torch.equal(scheduler.alphas_cumprod, reference.alphas_cumprod)
                 or not torch.equal(scheduler.timesteps, reference.timesteps)
             ):
-                raise RuntimeError('The resolved DDIM schedule differs from official PhotoQuilt')
+                raise RuntimeError('The resolved DDIM schedule differs from the pinned SD2 base configuration')
             if full_model is None:
                 pipe.load_lora_weights(str(model_path.parent), weight_name=model_path.name, adapter_name=adapter_name)
                 if pipe.get_active_adapters() != [adapter_name]:
@@ -376,12 +372,12 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
                 scheduler_config=config(scheduler), timesteps=scheduler.timesteps.tolist(),
                 injection_timestep=int(scheduler.timesteps[UPSTREAM_DEFAULTS['steps'] - UPSTREAM_DEFAULTS['noise_steps']]),
             )
-            print('DDIM schedule matches stock.', flush=True)
+            print('DDIM schedule matches the pinned SD2 base configuration.', flush=True)
             return pipe
 
     upstream.StableDiffusionPipeline = PokemonPipeline
     command = [
-        str(SOURCE), '--height', '8192', '--width', '8192',
+        str(SOURCE), '--height', '8192', '--width', '8192', '--model', MODEL_ID,
         '--base-image', str(target), '--prompt', prompts[species], '--tile-prompt', prompts[tile_species],
         '--save-bootstrap', '--output-dir', str(output),
     ]
@@ -429,9 +425,9 @@ def run_node(root_species, parent_tile, output_root, *, adapter_override=None, f
         'tile_size': args.tile_size, 'upstream_commit': UPSTREAM_COMMIT,
         'command': [sys.executable, *launcher_command], 'upstream_command': command,
         'launcher_sha256': file_sha256(Path(__file__)), 'resolved_parameters': controls,
-        'parameters': {**controls, 'model': MODEL_ID, 'model_revision': MODEL_REVISION},
+        'parameters': {**controls, 'model_revision': MODEL_REVISION},
         'checkpoint_revision': MODEL_REVISION, 'checkpoint_variant': 'fp16', 'checkpoint_name': MODEL_ID,
-        'reference_pipeline': {'model': REFERENCE_MODEL, 'revision': REFERENCE_REVISION},
+        'reference_pipeline': {'model': MODEL_ID, 'revision': MODEL_REVISION},
         'adapter': adapter_provenance,
         'bootstrap_mode': 'base-image; upstream VAE sample uses globally seeded torch RNG',
         'source_sha256': file_sha256(SOURCE), 'tiling_sha256': file_sha256(SOURCE.parent / 'tiling.py'),
