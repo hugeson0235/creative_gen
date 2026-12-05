@@ -66,6 +66,7 @@ bash outputs/joint_link16/run.sh outputs/reproduced
 ```
 
 The script generates the targets, the five boards and the zoom film, then compares them byte for byte with `outputs/joint_link16/expected.json`.
+Prefix the last command with `RECORD=1` to also save the sampler states shown in the write-up's joint-sampling figure and on the poster; recording does not change any output.
 
 ## Project notes
 
