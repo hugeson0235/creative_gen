@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -90,6 +92,81 @@ def test_full_model_requires_a_completed_pristine_dense_checkpoint(tmp_path):
         receipt.write_text(json.dumps({**record, key: value}))
         with pytest.raises(RuntimeError):
             resolve_full_model(tmp_path)
+
+
+def test_official_runner_loads_sd2_base_pipeline_with_the_trained_unet(tmp_path, monkeypatch):
+    import diffusers
+    import huggingface_hub
+    from safetensors.torch import save_file
+    import torch
+
+    from scripts.run_photoquilt import run_node
+
+    base_model = 'Manojb/stable-diffusion-2-base'
+    base_revision = '64bf7b4f10eee35494b38d55c06c0c78cf8b44d0'
+    checkpoint = tmp_path / 'checkpoint'
+    unet_path = checkpoint / 'unet'
+    unet_path.mkdir(parents=True)
+    trained_unet = torch.nn.Linear(1, 1)
+    weights = unet_path / 'diffusion_pytorch_model.safetensors'
+    save_file(trained_unet.state_dict(), weights)
+    unet_config = unet_path / 'config.json'
+    unet_config.write_text('{}')
+    (checkpoint / 'training.json').write_text(json.dumps({
+        'status': 'complete', 'identity': 'a' * 64, 'model': base_model,
+        'revision': base_revision, 'training_method': 'full_unet_finetune',
+        'initialization': 'pristine_pretrained', 'completed_steps': 100000, 'target_steps': 100000,
+        'unet_sha256': file_sha256(weights), 'unet_config_sha256': file_sha256(unet_config),
+        'dataset_metadata_sha256': 'd' * 64, 'config': {'foreground_weight': 12},
+    }))
+    catalog = tmp_path / 'catalog.json'
+    catalog.write_text(json.dumps({'species': [
+        {'name': 'pikachu', 'predecessor': None}, {'name': 'raichu', 'predecessor': 'pikachu'},
+    ]}))
+    target = tmp_path / 'target.png'
+    Image.new('RGB', (2, 2), 'yellow').save(target)
+    plan = tmp_path / 'plan.json'
+    plan.write_text(json.dumps({
+        'profile': 'gen1-photoquilt-100k', 'paths': {'raichu': ['pikachu', 'raichu']},
+        'dataset_metadata_sha256': 'd' * 64, 'catalog': str(catalog),
+        'prompts': {'raichu': {'species': {'raichu': 'a Raichu', 'pikachu': 'a Pikachu'}}},
+        'targets': {'raichu': {'path': str(target), 'sha256': file_sha256(target)}},
+    }))
+
+    scheduler = diffusers.DDIMScheduler(beta_start=0.00085, beta_end=0.012, beta_schedule='scaled_linear')
+    scheduler_path = tmp_path / 'scheduler_config.json'
+    scheduler.to_json_file(scheduler_path)
+
+    def download(repo_id, filename, *, revision, local_files_only):
+        assert (repo_id, filename, revision, local_files_only) == (
+            base_model, 'scheduler/scheduler_config.json', base_revision, True,
+        )
+        return scheduler_path
+
+    def load_unet(cls, directory, *, subfolder, use_safetensors, local_files_only, torch_dtype):
+        assert (Path(directory), subfolder, use_safetensors, local_files_only, torch_dtype) == (
+            checkpoint, 'unet', True, True, torch.float16,
+        )
+        return trained_unet
+
+    class DenoisingBoundaryReached(Exception):
+        pass
+
+    def stop_before_render(device):
+        raise DenoisingBoundaryReached
+
+    def load_pipeline(cls, name, *, revision, variant, use_safetensors, local_files_only, unet, torch_dtype):
+        assert (name, revision) == (base_model, base_revision)
+        assert (variant, use_safetensors, local_files_only, torch_dtype) == ('fp16', True, True, torch.float16)
+        assert unet is trained_unet
+        return SimpleNamespace(scheduler=scheduler, to=stop_before_render)
+
+    monkeypatch.setattr(sys, 'path', sys.path.copy())
+    monkeypatch.setattr(huggingface_hub, 'hf_hub_download', download)
+    monkeypatch.setattr(diffusers.UNet2DConditionModel, 'from_pretrained', classmethod(load_unet))
+    monkeypatch.setattr(diffusers.StableDiffusionPipeline, 'from_pretrained', classmethod(load_pipeline))
+    with pytest.raises(DenoisingBoundaryReached):
+        run_node('raichu', None, tmp_path / 'output', full_model=checkpoint, gen1_plan=plan)
 
 
 def test_two_stage_base_matches_reviewed_root_tile(tmp_path, reviewed_base):

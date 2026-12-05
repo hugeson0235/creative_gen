@@ -18,7 +18,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from pokemon_mosaic.core import atomic_json, file_sha256
+from pokemon_mosaic.core import MODEL_ID, MODEL_REVISION, atomic_json, file_sha256
 from scripts.export_photoquilt import stage_run, read_run
 from scripts.review_photoquilt_cycles import ClipReviewer, read, review_record, stage_for
 from scripts.run_photoquilt import GEN1_TRAINING_STEPS, SOURCE, UPSTREAM_COMMIT, UPSTREAM_DEFAULTS, resolve_full_model
@@ -27,7 +27,7 @@ from scripts.stage_photoquilt_cycles import install_cycle, load_manifest
 RUN = ROOT / 'runs/photoquilt-gen1'
 LAUNCHER = ROOT / 'scripts/run_photoquilt.py'
 GRID = 16
-CONTROLS = {**UPSTREAM_DEFAULTS, 'width': 8192, 'height': 8192, 'model': 'Manojb/stable-diffusion-2-1-base'}
+CONTROLS = {**UPSTREAM_DEFAULTS, 'width': 8192, 'height': 8192, 'model': MODEL_ID}
 
 
 def check_plan(path):
@@ -65,6 +65,7 @@ def verify_model(model, plan):
 def upstream_proof(run, checkpoint, plan_hash, launcher_hash):
     return (run['adapter'] == checkpoint and run['gen1_plan_sha256'] == plan_hash
             and run['launcher_sha256'] == launcher_hash and run['upstream_commit'] == UPSTREAM_COMMIT
+            and run['reference_pipeline'] == {'model': MODEL_ID, 'revision': MODEL_REVISION}
             and run['source_sha256'] == file_sha256(SOURCE)
             and run['tiling_sha256'] == file_sha256(SOURCE.parent / 'tiling.py')
             and run['resolved_parameters'] == CONTROLS and run['tile_size'] == 512

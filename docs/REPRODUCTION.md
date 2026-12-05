@@ -18,26 +18,32 @@ git submodule update --init PhotoQuilt
 
 Run the viewer unit tests with `node --test web/tests/*.test.mjs`. To use the full gallery locally, place an exported atlas data directory at `web/dist/data` and serve `web/dist` over HTTP.
 
-### Portrait-target render
+### Prompt-generated target render
 
-The current render uses each Pokédex portrait over a type-appropriate natural background. It uses the Gen I 100,000-step full UNet and stock PhotoQuilt controls. The 56 evolution paths produce 128 mosaics, each with a 16×16 grid of 512-pixel tiles.
+The prompt-target workflow samples 126 RGB targets from text and seeds with the team's 100,000-step Gen I UNet. Both target generation and PhotoQuilt load the frozen components and configs from `Manojb/stable-diffusion-2-base` at revision `64bf7b4f10eee35494b38d55c06c0c78cf8b44d0`. It uses the PhotoQuilt authors' tiling implementation and settings. The 56 evolution paths produce 128 mosaics, each with a 16×16 grid of 512-pixel tiles. The three Eevee branches share a generated Eevee target but have their own mosaic variants.
 
-Prepare the [Gen I artwork corpus](../recipes/depictions-gen1-artwork.json). The [pinned Gen I render plan](../recipes/gen1-portrait-plan.json) supplies the evolution paths and model corpus binding. A site data directory containing `dex/profiles.json` and its associated artwork supplies the exact displayed portraits. The portrait preparation step needs that directory, the completed corpus, and the render plan. For a standard workspace layout:
+Use the completed Gen I checkpoint at `models/pokemon-gen1-full`. The [pinned text-only plan](../recipes/photoquilt-gen1-prompt-targets.json) contains the species descriptions and tile prompts. The generator writes the actual target prompt, seed, checkpoint and image hashes for each sample to `target-provenance.json`. This pass renders one target per species, with AI-assisted type-specific scene phrases recorded in the generator. The training artwork rights question is documented in [CITATIONS](../CITATIONS.md).
 
 ```bash
-.venv/bin/python runs/photoquilt-portrait-rerender/prepare_inputs.py \
-  --plan recipes/gen1-portrait-plan.json \
-  --site-data web/dist/data \
-  --corpus data/pokemon-gen1-artwork \
-  --output runs/photoquilt-portrait-rerender/inputs
+.venv/bin/hf download Manojb/stable-diffusion-2-base \
+  --revision 64bf7b4f10eee35494b38d55c06c0c78cf8b44d0 \
+  --include "*.json" "*.txt" "*.fp16.safetensors"
 
-tmux new-session -s photoquilt-portraits
-.venv/bin/python -u runs/photoquilt-portrait-rerender/run_queue.py \
-  --plan "$PWD/runs/photoquilt-portrait-rerender/inputs/plan.json" \
-  --model "$PWD/models/pokemon-gen1-full"
+tmux new-session -s photoquilt-prompt-gallery
+.venv/bin/python -u scripts/generate_photoquilt_targets.py \
+  --full-model models/pokemon-gen1-full \
+  --output runs/photoquilt-prompt-example/inputs
+
+.venv/bin/python -u scripts/render_photoquilt_prompt_gallery.py \
+  --plan runs/photoquilt-prompt-example/inputs/plan.json \
+  --model models/pokemon-gen1-full \
+  --work runs/photoquilt-prompt-example \
+  --scratch /dev/shm/creativegen-photoquilt-prompt-example
 ```
 
-The queue uses Linux shared memory for temporary native PNGs and writes verified family packs and progress to `runs/photoquilt-portrait-rerender/`. An expandable tile displays a preview of the mosaic it opens. The sections below record earlier experiments, including the original Bootstrapped and Guided methods.
+The queue writes verified family packs and progress to the work directory. It deletes temporary native PNGs after packing each family and retains the native render receipts. An expandable tile displays a preview of the mosaic it opens. Legacy portrait-target runs used composited portraits and landscapes and are recorded separately under `runs/photoquilt-portrait-rerender/`.
+
+The public gallery uses AVIF quality 23 for its 1024-pixel overviews and regenerated linked thumbnails to fit the hosting upload limit. The archive uses the 512-pixel detail tiles from the family packs.
 
 ## Marvédex
 
@@ -54,7 +60,7 @@ The original two generation methods share one self-trained LoRA and the same gen
 
 ## Gen I release
 
-Version 14 has 56 PhotoQuilt paths and 128 mosaics at 16×16, including separate Eevee branches for Vaporeon, Jolteon, and Flareon. The new dense UNet trained from the original SD2 base for 100,000 successful optimizer updates with zero skips. It used a foreground weight of 12 and 1,134 image-and-mask pairs derived from 378 approved depictions of the 126 species. [Corpus recipe](../recipes/depictions-gen1-artwork.json) · Training receipt (`runs/photoquilt-gen1/training-complete.json`)
+Version 14 has 56 PhotoQuilt paths and 128 mosaics at 16×16, including separate Eevee branches for Vaporeon, Jolteon, and Flareon. The dense UNet trained from the original SD2 base for 100,000 successful optimizer updates with zero skips. It used a foreground weight of 12 and 1,134 image-and-mask pairs derived from 378 source depictions of the 126 species. [Corpus recipe](../recipes/depictions-gen1-artwork.json) · Training receipt (`runs/photoquilt-gen1/training-complete.json`)
 
 PhotoQuilt uses native 512-pixel AVIF tiles at quality 12, with at least quality 20 on links. The older Guided and Bootstrapped comparisons use more heavily compressed ordinary detail tiles to fit the hosting budget. Archive and gallery verification (`runs/photoquilt-gen1/assembly-legacy-q2.json`)
 
