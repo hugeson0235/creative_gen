@@ -59,7 +59,7 @@ Both galleries run on one 20 GB GPU. Clone with the PhotoQuilt submodule, becaus
 git clone --recurse-submodules -b submission https://github.com/hugeson0235/creative_gen
 ```
 
-**Pokédex** (top level; `Manojb/stable-diffusion-2-base` with our fine-tuned UNet). Follow [Prompt-generated target render](docs/REPRODUCTION.md#prompt-generated-target-render): `scripts/generate_photoquilt_targets.py` samples the 126 targets from prompts and seeds, then `scripts/render_photoquilt_prompt_gallery.py` renders the 128 mosaics. Both need the checkpoint at `models/pokemon-gen1-full`.
+**Pokédex** (top level; `Manojb/stable-diffusion-2-base` with our fine-tuned UNet). Follow [Prompt-generated target render](docs/REPRODUCTION.md#prompt-generated-target-render): `scripts/generate_photoquilt_targets.py` samples the 126 targets from prompts and seeds, then `scripts/render_photoquilt_prompt_gallery.py` renders the 128 mosaics. Both need the checkpoint at `models/pokemon-gen1-full`. Create the environment with Python 3.12 or newer; `requirements.lock` does not install on older versions.
 
 **Marvédex** (`marvedex/`; `stabilityai/stable-diffusion-xl-base-1.0`, no training). Run from inside `marvedex/`; every path in [marvedex/README.md](marvedex/README.md) is relative to that folder.
 
