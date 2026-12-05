@@ -25,6 +25,7 @@ Zoom into a linked tile to discover another full mosaic inside it.
 <p align="center">
   <a href="#controls">Controls</a> ·
   <a href="#run-locally">Run locally</a> ·
+  <a href="#reproduce-the-submission">Reproduce</a> ·
   <a href="#project-notes">Project notes</a>
 </p>
 
@@ -45,6 +46,26 @@ python3 -m http.server 3000 --directory web/dist
 Open `http://localhost:3000`. The source checkout includes the viewer, tests, and generation code. Gallery packs and model checkpoints are separate artifacts.
 
 Run the viewer tests with `node --test web/tests/*.test.mjs`.
+
+## Reproduce the submission
+
+Both galleries run on one 20 GB GPU. Clone with the PhotoQuilt submodule, because the Pokédex launcher checks its pinned commit.
+
+```sh
+git clone --recurse-submodules -b submission https://github.com/hugeson0235/creative_gen
+```
+
+**Pokédex** (top level; `Manojb/stable-diffusion-2-base` with our fine-tuned UNet). Follow [Prompt-generated target render](docs/REPRODUCTION.md#prompt-generated-target-render): `scripts/generate_photoquilt_targets.py` samples the 126 targets from prompts and seeds, then `scripts/render_photoquilt_prompt_gallery.py` renders the 128 mosaics. Both need the checkpoint at `models/pokemon-gen1-full`.
+
+**Marvédex** (`marvedex/`; `stabilityai/stable-diffusion-xl-base-1.0`, no training). Run from inside `marvedex/`; every path in [marvedex/README.md](marvedex/README.md) is relative to that folder.
+
+```sh
+cd marvedex
+python -m pip install -r requirements-sdxl.txt
+bash outputs/joint_link16/run.sh outputs/reproduced
+```
+
+The script generates the targets, the five boards and the zoom film, then compares them byte for byte with `outputs/joint_link16/expected.json`.
 
 ## Project notes
 
