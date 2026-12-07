@@ -48,6 +48,7 @@ Run the viewer tests with `node --test web/tests/*.test.mjs`.
 
 ## Project notes
 
+- [Presentation video and narration](https://github.com/hugeson0235/creative_gen/tree/presentation-2026)
 - [Training, generation, and reproduction](docs/REPRODUCTION.md)
 - [Nested mosaic experiments and evaluation](docs/RESULTS-v4.md)
 - [Papers, datasets, and artwork sources](CITATIONS.md)
